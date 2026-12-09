@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = Field("", validation_alias=_env("ANTHROPIC_API_KEY"))
     model: str = Field("claude-sonnet-5-5", validation_alias=_env("VRA_MODEL"))
+    # Thinking depth / spend for diagnoses: low | medium | high | xhigh | max
+    effort: str = Field("medium", validation_alias=_env("VRA_EFFORT"))
+    profiles_dir: Path = Field(Path("./config/profiles"), validation_alias=_env("VRA_PROFILES_DIR"))
     data_dir: Path = Field(Path("./data"), validation_alias=_env("VRA_DATA_DIR"))
 
     # "auto" -> large-v3 on GPU, small on CPU
@@ -57,6 +60,10 @@ class Settings(BaseSettings):
     @property
     def vra_home(self) -> Path:
         return Path("~/.vra").expanduser()
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "vra.sqlite"
 
     def analysis_dir(self, analysis_id: str) -> Path:
         return self.data_dir / analysis_id

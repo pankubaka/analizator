@@ -1,0 +1,128 @@
+"""Prompts (Polish) and JSON response schemas for the diagnosis calls (SPEC 3.5)."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+# Closed tag list used for cross-video pattern analysis. Extend here, never free-form.
+TAGS: tuple[str, ...] = (
+    "static_shot",  # long shot without cuts / movement
+    "long_explanation",  # long monologue, exposition, details
+    "slow_pace",  # tempo drops (speech, editing)
+    "repetition",  # repeats something already said
+    "off_topic",  # digression from the promised topic
+    "broken_promise",  # title/hook promise not delivered (yet)
+    "delayed_payoff",  # the promised content keeps being postponed
+    "payoff_delivered",  # promise delivered: viewers stay / come back
+    "cta_engagement",  # like / comment / subscribe ask
+    "sponsor",  # sponsor / ad read
+    "self_promo",  # other videos, merch, socials
+    "intro_outro",  # intro, recap, outro, end screen
+    "topic_change",  # new section / chapter starts
+    "visual_change",  # strong visual change (B-roll, gameplay, graphics)
+    "gameplay",  # gameplay footage
+    "talking_head",  # presenter to camera
+    "on_screen_text",  # captions, boards, graphics with text
+    "humor",  # joke, funny moment
+    "strong_opinion",  # verdict, controversial claim
+    "key_information",  # important fact, number, answer viewers look for
+    "audio_dip",  # silence, low or muddy audio
+    "audio_jump",  # sudden loudness change
+    "music",  # music-only stretch
+    "natural_decay",  # no clear cause, normal drop-off
+    "external_factor",  # cause outside the material (e.g. traffic source)
+)
+
+Tag = Literal[TAGS]  # type: ignore[valid-type]
+Confidence = Literal["low", "medium", "high"]
+
+
+class Hypothesis(BaseModel):
+    cause: str = Field(description="Możliwa przyczyna, jednym-dwoma zdaniami.")
+    confidence: Confidence
+    evidence: list[str] = Field(
+        description="Dowody z dostarczonych danych: timestamp + konkretny sygnał, cytat albo opis klatki."
+    )
+
+
+class EventDiagnosis(BaseModel):
+    event_id: str
+    what_happens: str = Field(description="Krótki opis tego, co dzieje się w filmie w tym oknie.")
+    hypotheses: list[Hypothesis]
+    fix_this_video: str = Field(description="Co można zmienić w tym materiale (konkretny zakres czasu).")
+    fix_next_time: str = Field(description="Reguła na kolejne materiały.")
+    tags: list[Tag]
+
+
+class HookDiagnosis(BaseModel):
+    promise: str = Field(description="Co obiecuje tytuł i początek filmu.")
+    first_frame: str = Field(description="Ocena pierwszego kadru.")
+    first_sentence: str = Field(description="Ocena pierwszego zdania.")
+    pace: str = Field(description="Ocena tempa pierwszych sekund.")
+    hypotheses: list[Hypothesis]
+    fix_this_video: str
+    fix_next_time: str
+    tags: list[Tag]
+
+
+class PriorityFix(BaseModel):
+    what: str
+    where: str = Field(description="Zakres czasu albo 'kolejne materiały'.")
+    why: str
+
+
+class SummaryDiagnosis(BaseModel):
+    key_findings: list[str] = Field(description="Trzy najważniejsze wnioski.")
+    priority_fixes: list[PriorityFix] = Field(description="Poprawki od najważniejszej.")
+
+
+SYSTEM_PROMPT = """\
+Jesteś analitykiem retencji wideo. Pomagasz twórcy zrozumieć, dlaczego widzowie odpadają \
+albo wracają w konkretnych momentach materiału, i co z tym zrobić.
+
+Dostajesz dane z jednego okna czasowego filmu: wartości krzywej retencji, klatki z timestampami, \
+transkrypcję (z kontekstem sprzed okna), tekst z ekranu (OCR), statystyki montażu i poziom audio, \
+a także metadane i profil kanału.
+
+Zasady:
+- Odpowiadasz po polsku, konkretnie, bez lania wody.
+- Stawiasz hipotezy, nie wyroki. Każda hipoteza ma confidence (low/medium/high) i dowody \
+odwołujące się do dostarczonych danych: timestamp w formacie MM:SS, cytat z transkrypcji, \
+opis konkretnej klatki, liczby z krzywej, montażu albo audio. Nie zgaduj bez dowodu.
+- Wolno napisać, że w materiale nie ma wyraźnej przyczyny (naturalny odpływ albo czynniki \
+zewnętrzne). Wtedy użyj tagu natural_decay albo external_factor i niskiego confidence.
+- Retencja jest w procentach widzów, którzy oglądają dany moment; wartości ponad 100% oznaczają \
+powtórki. Wzrost krzywej oznacza, że widzowie przewijają do tego miejsca albo oglądają je ponownie.
+- Fragmenty plateau to miejsca, gdzie widzowie zostają: porównuj z nimi, czym różni się moment spadku.
+- Poprawki mają być wykonalne: dla tego materiału podaj zakres czasu (np. „przytnij 02:10–02:19”), \
+dla kolejnych materiałów sformułuj krótką regułę.
+- Tagi wybierasz wyłącznie z listy dostępnej w schemacie odpowiedzi; zwykle 1–4 tagi.
+"""
+
+EVENT_TASK = {
+    "drop": "To jest SPADEK retencji. Wyjaśnij, co mogło sprawić, że widzowie odpadli właśnie tutaj.",
+    "spike": (
+        "To jest WZROST retencji (powtórki albo przewijanie do tego momentu). "
+        "Wyjaśnij, co tu jest takiego, że ludzie wracają, i jak to wykorzystać."
+    ),
+    "plateau": (
+        "To jest PLATEAU: długi fragment, w którym widzowie zostają. "
+        "Wyjaśnij, co tu działa, żeby to powtarzać."
+    ),
+    "ending": (
+        "To jest KOŃCÓWKA filmu (outro, end screen). Oceń, czy odpływ jest naturalny, "
+        "czy da się zatrzymać widzów dłużej albo przekierować ich na kolejny materiał."
+    ),
+}
+
+HOOK_TASK = """\
+To jest HOOK, czyli początek filmu. Oceń obietnicę (tytuł vs. to, co widz dostaje na początku), \
+pierwszy kadr, pierwsze zdanie i tempo. Wyjaśnij, skąd bierze się odpływ w tym fragmencie, \
+i zaproponuj lepszy początek."""
+
+SUMMARY_TASK = """\
+Na podstawie metryk i diagnoz poszczególnych zdarzeń napisz podsumowanie: trzy najważniejsze \
+wnioski oraz priorytetową listę poprawek (najpierw te, które dadzą najwięcej retencji). \
+Nie wymyślaj nowych faktów, opieraj się na diagnozach."""

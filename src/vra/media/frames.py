@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from pydantic import BaseModel
 
-from vra.media.ffmpeg import ffmpeg
+from vra.media.ffmpeg import FFmpegError, ffmpeg
 
 JPEG_QSCALE = "4"  # ffmpeg mjpeg qscale, roughly JPEG quality 80
 
@@ -88,13 +88,20 @@ def extract_frames_at(
     frames: list[Frame] = []
     for t in timestamps:
         dst = out_dir / frame_name(t)
-        ffmpeg(
-            [
-                "-ss", f"{t:.3f}", "-i", str(video),
-                "-frames:v", "1", "-vf", scale_filter(long_side),
-                "-q:v", JPEG_QSCALE, "-y", str(dst),
-            ]
-        )  # fmt: skip
+        # The container may outlast the video stream (audio is longer): seeking past the last
+        # frame yields nothing, so step back a little before giving up on this timestamp.
+        for seek in (t, max(0.0, t - 0.5), max(0.0, t - 2.0)):
+            try:
+                ffmpeg(
+                    [
+                        "-ss", f"{seek:.3f}", "-i", str(video),
+                        "-frames:v", "1", "-vf", scale_filter(long_side),
+                        "-q:v", JPEG_QSCALE, "-y", str(dst),
+                    ]
+                )  # fmt: skip
+                break
+            except FFmpegError:
+                continue
         if dst.exists():
             frames.append(Frame(t=t, file=dst.relative_to(root).as_posix()))
     return frames

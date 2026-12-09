@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retencja: {{ m.title or m.id }}</title>
+<style>
+  :root {
+    --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --card: #ffffff; --line: #e7e5e4;
+    --drop: #dc2626; --spike: #16a34a; --plateau: #2563eb; --hook: #d97706; --ending: #7c3aed;
+    --curve: #0f172a; --raw: #a8a29e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0a09; --fg: #f5f5f4; --muted: #a8a29e; --card: #1c1917; --line: #292524;
+            --curve: #f5f5f4; --raw: #57534e; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 12px; }
+  h3 { font-size: 16px; margin: 0; }
+  .muted { color: var(--muted); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .kpi b { display: block; font-size: 22px; }
+  .kpi span { color: var(--muted); font-size: 13px; }
+  .panel, .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card { margin: 14px 0; scroll-margin-top: 16px; }
+  .card:target { outline: 2px solid var(--fg); }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .grid { stroke: var(--line); }
+  .band { opacity: .18; }
+  .band:hover { opacity: .35; }
+  .k-drop { fill: var(--drop); } .k-spike { fill: var(--spike); } .k-plateau { fill: var(--plateau); }
+  .k-hook { fill: var(--hook); } .k-ending { fill: var(--ending); }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; color: #fff; }
+  .p-drop { background: var(--drop); } .p-spike { background: var(--spike); } .p-plateau { background: var(--plateau); }
+  .p-hook { background: var(--hook); } .p-ending { background: var(--ending); }
+  .head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .thumbs { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0; padding-bottom: 4px; }
+  .thumbs figure { margin: 0; flex: 0 0 auto; }
+  .thumbs img { height: 90px; border-radius: 6px; display: block; }
+  .thumbs figcaption { font-size: 11px; color: var(--muted); text-align: center; }
+  blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid var(--line); color: var(--muted); font-style: italic; }
+  .hyp { margin: 8px 0; }
+  .hyp ul { margin: 4px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  .conf { font-size: 12px; color: var(--muted); }
+  .fix { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .fix div { background: var(--bg); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+  .fix b { display: block; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  .tags { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; color: var(--muted); }
+  .warn { color: var(--drop); font-size: 14px; }
+  ol li { margin: 6px 0; }
+  @media (max-width: 640px) { .fix { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>{{ m.title or m.id }}</h1>
+  <div class="muted">
+    {{ m.platform }} · {{ m.format }} · {{ m.duration | mmss }}{% if m.external_id %} · {{ m.external_id }}{% endif %}
+    {% if m.profile %} · profil: {{ m.profile }}{% endif %} · krzywa: {{ m.curve_source }}
+  </div>
+
+  <div class="kpis">
+    {% for label, value in det.hook.checkpoints.items() %}
+    <div class="kpi"><b>{{ value | pct }}</b><span>retencja po {{ label }}</span></div>
+    {% endfor %}
+    <div class="kpi"><b>{{ det.average_retention | pct }}</b><span>średni % obejrzenia</span></div>
+    <div class="kpi"><b>{{ avg_watch_s | mmss }}</b><span>średni czas oglądania</span></div>
+  </div>
+
+  <div class="panel">
+    <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="Krzywa retencji">
+      {% for t in chart.y_ticks %}
+      <line class="grid" x1="48" x2="{{ chart.width - 16 }}" y1="{{ t.y }}" y2="{{ t.y }}"/>
+      <text x="42" y="{{ t.y + 4 }}" text-anchor="end">{{ t.label }}</text>
+      {% endfor %}
+      {% for t in chart.x_ticks %}
+      <text x="{{ t.x }}" y="{{ chart.height - 8 }}" text-anchor="middle">{{ t.label }}</text>
+      {% endfor %}
+      {% for b in chart.bands %}
+      <a href="#ev-{{ b.id }}"><rect class="band k-{{ b.kind }}" x="{{ b.x }}" y="16" width="{{ b.w }}" height="{{ chart.height - 44 }}"><title>{{ b.label }}</title></rect></a>
+      {% endfor %}
+      <path d="{{ chart.raw_path }}" fill="none" stroke="var(--raw)" stroke-width="1"/>
+      <path d="{{ chart.smooth_path }}" fill="none" stroke="var(--curve)" stroke-width="2"/>
+    </svg>
+    <div class="muted" style="font-size:13px">Kliknij zaznaczony fragment, żeby przejść do jego karty.</div>
+  </div>
+
+  {% if summary %}
+  <h2>Podsumowanie</h2>
+  <div class="panel">
+    <h3>Najważniejsze wnioski</h3>
+    <ol>{% for f in summary.key_findings %}<li>{{ f }}</li>{% endfor %}</ol>
+    <h3>Poprawki według priorytetu</h3>
+    <ol>{% for p in summary.priority_fixes %}<li><b>{{ p.what }}</b> <span class="muted">({{ p.where }})</span><br>{{ p.why }}</li>{% endfor %}</ol>
+  </div>
+  {% endif %}
+
+  {% macro thumbs(card) %}
+  {% if card.frames %}
+  <div class="thumbs">
+    {% for f in card.frames %}<figure><img src="{{ f.path }}" loading="lazy" alt="klatka {{ f.t | mmss }}"><figcaption>{{ f.t | mmss }}</figcaption></figure>{% endfor %}
+  </div>
+  {% endif %}
+  {% endmacro %}
+
+  {% macro hypotheses(d) %}
+  {% for h in d.hypotheses %}
+  <div class="hyp">{{ h.cause }} <span class="conf">· pewność: {{ confidence[h.confidence] }}</span>
+    {% if h.evidence %}<ul>{% for ev in h.evidence %}<li>{{ ev }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="fix">
+    <div><b>W tym materiale</b>{{ d.fix_this_video }}</div>
+    <div><b>Następnym razem</b>{{ d.fix_next_time }}</div>
+  </div>
+  <div class="tags">{% for t in d.tags %}<span class="tag">{{ t }}</span>{% endfor %}</div>
+  {% endmacro %}
+
+  {% if hook %}
+  <h2>Hook</h2>
+  <div class="card" id="ev-hook">
+    <div class="head"><span class="pill p-hook">Hook</span>
+      <h3>00:00–{{ hook.event.t_end | mmss }}</h3>
+      <span class="muted">{{ "%.1f" | format(hook.event.retention_start * 100) }}% → {{ "%.1f" | format(hook.event.retention_end * 100) }}% ({{ "%+.1f" | format(-hook.event.loss_pp) }} p.p.)</span>
+    </div>
+    {{ thumbs(hook) }}
+    {% if hook.quote %}<blockquote>„{{ hook.quote[:600] }}{% if hook.quote | length > 600 %}…{% endif %}”</blockquote>{% endif %}
+    {% if hook.diagnosis %}
+      {% set d = hook.diagnosis %}
+      <p><b>Obietnica:</b> {{ d.promise }}<br><b>Pierwszy kadr:</b> {{ d.first_frame }}<br>
+         <b>Pierwsze zdanie:</b> {{ d.first_sentence }}<br><b>Tempo:</b> {{ d.pace }}</p>
+      {{ hypotheses(d) }}
+    {% elif hook.warning %}<p class="warn">Diagnoza nieudana: {{ hook.warning }}</p>
+    {% else %}<p class="muted">Brak diagnozy AI (uruchom analizę z kluczem API, bez --dry-run).</p>{% endif %}
+  </div>
+  {% endif %}
+
+  <h2>Zdarzenia</h2>
+  {% for c in cards %}
+  {% set e = c.event %}
+  <div class="card" id="ev-{{ e.id }}">
+    <div class="head"><span class="pill p-{{ e.kind }}">{{ c.label }}</span>
+      <h3>{{ e.t_start | mmss }}–{{ e.t_end | mmss }}</h3>
+      <span class="muted">{{ "%.1f" | format(e.retention_start * 100) }}% → {{ "%.1f" | format(e.retention_end * 100) }}% ({{ "%+.1f" | format(-e.loss_pp) }} p.p.){% if e.slope_ratio and e.kind == "drop" %} · {{ "%.1f" | format(e.slope_ratio) }}× szybciej niż zwykle{% endif %}{% if c.shots %} · {{ c.shots.cuts }} cięć w oknie{% endif %}</span>
+    </div>
+    {{ thumbs(c) }}
+    {% if c.quote %}<blockquote>„{{ c.quote[:500] }}{% if c.quote | length > 500 %}…{% endif %}”</blockquote>{% endif %}
+    {% if c.ocr %}<div class="muted" style="font-size:13px">Na ekranie: {{ c.ocr | join(" · ") }}</div>{% endif %}
+    {% if c.diagnosis %}
+      <p>{{ c.diagnosis.what_happens }}</p>
+      {{ hypotheses(c.diagnosis) }}
+    {% elif c.warning %}<p class="warn">Diagnoza nieudana: {{ c.warning }}</p>
+    {% else %}<p class="muted">Brak diagnozy AI.</p>{% endif %}
+  </div>
+  {% endfor %}
+
+  <h2>Koszt analizy</h2>
+  <div class="muted">
+    {% if usage %}
+      Model: {{ model }} · wejście: {{ usage.input_tokens }} tok. (cache: {{ usage.cache_read_tokens }} odczyt, {{ usage.cache_write_tokens }} zapis)
+      · wyjście: {{ usage.output_tokens }} tok. · koszt: ${{ "%.4f" | format(usage.cost_usd) }}
+    {% else %}Bez wywołań modelu.{% endif %}
+  </div>
+</main>
+</body>
+</html>
