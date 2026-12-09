@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from pydantic import BaseModel
+
+WHISPER_SAMPLE_RATE = 16000
 
 
 class Word(BaseModel):
@@ -83,6 +87,21 @@ def build_transcript(segments: Iterable[Any], info: Any, model: str, device: str
     )
 
 
+def decode_audio(video: Path, sample_rate: int = WHISPER_SAMPLE_RATE) -> np.ndarray:
+    """Decode the audio track to mono float32 PCM with system ffmpeg.
+
+    faster-whisper's own decoder relies on PyAV and breaks with newer PyAV releases
+    (`av.open(..., metadata_errors=...)` was removed), so we feed it a ready array.
+    """
+    cmd = [
+        "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
+        "-i", str(video), "-vn", "-ac", "1", "-ar", str(sample_rate),
+        "-f", "f32le", "-",
+    ]  # fmt: skip
+    raw = subprocess.run(cmd, check=True, capture_output=True).stdout
+    return np.frombuffer(raw, dtype=np.float32).copy()
+
+
 def transcribe(
     video: Path, model: str = "auto", device: str = "auto", language: str | None = None
 ) -> Transcript:
@@ -92,5 +111,6 @@ def transcribe(
     name = resolve_model(model, dev)
     compute_type = "float16" if dev == "cuda" else "int8"
     whisper = WhisperModel(name, device=dev, compute_type=compute_type)
-    segments, info = whisper.transcribe(str(video), language=language, word_timestamps=True, vad_filter=True)
+    audio = decode_audio(video)
+    segments, info = whisper.transcribe(audio, language=language, word_timestamps=True, vad_filter=True)
     return build_transcript(segments, info, name, dev)

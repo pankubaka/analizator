@@ -25,13 +25,19 @@ def _font() -> str | None:
     return next((f for f in FONT_CANDIDATES if Path(f).exists()), None)
 
 
+def _has_filter(name: str) -> bool:
+    out = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    return any(line.split()[1:2] == [name] for line in out.splitlines() if line.strip())
+
+
 def make_video(path: Path, seconds: float = 12.0, size: str = "640x360") -> list[float]:
     """Four equal segments with hard cuts. Segment 2 shows big text, segment 3 is silent.
 
     Returns the cut timestamps.
     """
     seg = seconds / 4
-    font = _font()
+    # Homebrew's default ffmpeg is built without freetype, so drawtext may be missing.
+    font = _font() if _has_filter("drawtext") else None
     text = (
         f",drawtext=fontfile='{font}':text='SUBSCRIBE NOW':fontsize=48:fontcolor=white:"
         "x=(w-text_w)/2:y=(h-text_h)/2:box=1:boxcolor=black@0.6"
@@ -44,10 +50,7 @@ def make_video(path: Path, seconds: float = 12.0, size: str = "640x360") -> list
         f"mandelbrot=size={size}:rate=25,trim=duration={seg},setpts=PTS-STARTPTS",
         f"smptebars=size={size}:rate=25:duration={seg}",
     ]
-    has_flite = (
-        "flite"
-        in subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
-    )
+    has_flite = _has_filter("flite")
     speech = (
         f"flite=text='Hello and welcome. Today we look at retention.':voice=slt,"
         f"aresample=44100,apad,atrim=duration={seg}"

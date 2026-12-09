@@ -11,8 +11,26 @@ from pydantic import BaseModel, model_validator
 
 # Column / key aliases accepted in curve files.
 TIME_KEYS = ("t", "t_s", "time", "seconds", "second", "sec")
-RATIO_KEYS = ("ratio", "elapsed_ratio", "elapsedvideotimeratio", "position", "x")
-RETENTION_KEYS = ("retention", "audiencewatchratio", "watch_ratio", "value", "y", "retention_pct")
+# YouTube Studio "Advanced mode" exports (PL / EN UI) use positions 0..99 in percent.
+RATIO_KEYS = (
+    "ratio",
+    "elapsed_ratio",
+    "elapsedvideotimeratio",
+    "position",
+    "x",
+    "pozycja_filmu_(%)",
+    "video_position_(%)",
+)
+RETENTION_KEYS = (
+    "retention",
+    "audiencewatchratio",
+    "watch_ratio",
+    "value",
+    "y",
+    "retention_pct",
+    "bezwzględny_wskaźnik_utrzymania_uwagi_odbiorców_(%)",
+    "absolute_audience_retention_(%)",
+)
 RELPERF_KEYS = ("relative_performance", "relativeretentionperformance", "relperf")
 
 # Values above this are treated as percentages (YouTube's audienceWatchRatio can exceed 1
@@ -95,14 +113,14 @@ def _from_rows(rows: list[dict], duration: float | None, source: str) -> Retenti
         raise ValueError(f"no time column found (expected one of {TIME_KEYS + RATIO_KEYS})")
 
     r = np.array([float(row[r_key]) for row in rows])
-    if _norm(r_key).endswith("pct") or np.nanmax(r) > PERCENT_THRESHOLD:
+    if _norm(r_key).endswith(("pct", "(%)")) or np.nanmax(r) > PERCENT_THRESHOLD:
         r = r / 100.0
 
     if t_key is not None:
         t = np.array([float(row[t_key]) for row in rows])
     else:
         ratios = np.array([float(row[ratio_key]) for row in rows])
-        if np.nanmax(ratios) > PERCENT_THRESHOLD:
+        if _norm(ratio_key).endswith("(%)") or np.nanmax(ratios) > PERCENT_THRESHOLD:
             ratios = ratios / 100.0
         if duration is None:
             raise ValueError("curve uses relative positions; video duration is required")
