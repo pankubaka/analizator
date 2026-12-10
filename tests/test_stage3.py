@@ -206,3 +206,33 @@ def test_store_image_converts_heic(tmp_path):
     name = cfi.store_image(heic, tmp_path / "out")
     assert name == "curve_source.png"
     assert cfi.image_block(tmp_path / "out" / name)["source"]["media_type"] == "image/png"
+
+
+def test_outro_detection():
+    assert cfi.has_extra_tail(11.1, 7.0) and not cfi.has_extra_tail(12.57, 12.0)
+    assert not cfi.has_extra_tail(11.1, None)
+    text = "\n".join(
+        f"frame:{i} pts:{i} pts_time:{i / 10:.1f}\nlavfi.signalstats.YAVG={76 if i < 71 else 32}"
+        for i in range(55, 90)
+    )
+    samples = cfi.parse_yavg(text)
+    assert samples[0] == (5.5, 76.0) and len(samples) == 35
+    assert cfi.find_outro_start(samples, 7.0) == 7.1
+    assert cfi.find_outro_start([(t, 80.0) for t, _ in samples], 7.0) is None
+
+
+def test_scan_folder(tmp_path):
+    import typer
+
+    from vra.cli import _scan_folder
+
+    d = tmp_path / "GTA VI"
+    d.mkdir()
+    for name in ("clip.MP4", "IMG_1.HEIC", ".DS_Store", "notes.txt"):
+        (d / name).write_bytes(b"x")
+    found = _scan_folder(d)
+    assert found["video"].name == "clip.MP4" and found["image"].name == "IMG_1.HEIC"
+    assert "curve" not in found
+    (d / "IMG_2.png").write_bytes(b"x")
+    with pytest.raises(typer.BadParameter, match="kilka plików"):
+        _scan_folder(d)

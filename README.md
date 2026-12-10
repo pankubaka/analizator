@@ -47,6 +47,14 @@ Raport: `data/<id>/report.html` otwiera się sam w przeglądarce po analizie (`-
 
 ## Wzorce między materiałami i TikTok (Etap 4)
 
+Najprościej: jeden folder na materiał w `data/input/`, w nim plik wideo i screenshot wykresu (albo `Wszystkie.csv`). Nazwa folderu staje się tytułem.
+
+```bash
+uv run vra analyze "data/input/GTA VI Zapomniales" --platform instagram
+```
+
+Plik pobrany z aplikacji zwykle ma doklejoną planszę końcową (logo, przyciemniony kadr); jeśli jest dłuższy niż wykres, analizator sam ją odcina.
+
 ```bash
 uv run vra patterns            # statystyki + reguły od AI → data/patterns.html (otwiera się sam)
 uv run vra patterns --show     # dodatkowo statystyki w terminalu

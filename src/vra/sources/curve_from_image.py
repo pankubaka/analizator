@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import shutil
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -213,3 +214,58 @@ def overlay_points(reading: CurveReading) -> str:
         y = b.bottom - (p.retention_pct / ymax) * (b.bottom - b.top)
         pts.append(f"{x:.4f},{y:.4f}")
     return " ".join(pts)
+
+
+# Videos downloaded from Instagram/TikTok carry a few seconds of platform outro (dimmed frame + logo)
+# that the retention chart does not cover. Detect it by comparing with the chart's x-axis length.
+OUTRO_MIN_S = 1.0
+OUTRO_MIN_RATIO = 0.15
+
+
+def has_extra_tail(video_s: float, chart_s: float | None) -> bool:
+    return bool(chart_s) and video_s - chart_s > max(OUTRO_MIN_S, OUTRO_MIN_RATIO * chart_s)
+
+
+def parse_yavg(text: str) -> list[tuple[float, float]]:
+    """ffmpeg `metadata=print` output -> [(t, mean luma)]."""
+    out: list[tuple[float, float]] = []
+    t: float | None = None
+    for line in text.splitlines():
+        if "pts_time:" in line:
+            t = float(line.rsplit("pts_time:", 1)[1].split()[0])
+        elif "lavfi.signalstats.YAVG=" in line and t is not None:
+            out.append((t, float(line.split("=", 1)[1])))
+    return out
+
+
+def find_outro_start(samples: list[tuple[float, float]], near: float, window: float = 1.5) -> float | None:
+    """Time of the sharpest brightness drop (≥30%) within ±window s of `near`, else None."""
+    best: tuple[float, float] | None = None
+    for (_, y0), (t1, y1) in pairwise(samples):
+        if abs(t1 - near) > window or y0 <= 0:
+            continue
+        ratio = y1 / y0
+        if ratio < 0.7 and (best is None or ratio < best[1]):
+            best = (t1, ratio)
+    return round(best[0], 2) if best else None
+
+
+def luma_samples(video: Path, start: float, end: float, fps: int = 10) -> list[tuple[float, float]]:
+    cmd = [
+        "ffmpeg", "-v", "error", "-ss", f"{max(start, 0):.2f}", "-to", f"{end:.2f}", "-i", str(video),
+        "-vf", f"fps={fps},scale=160:-2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+        "-an", "-f", "null", "-",
+    ]  # fmt: skip
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    samples = parse_yavg(proc.stdout)
+    return [(t + max(start, 0), y) for t, y in samples]
+
+
+def trim_video(src: Path, end: float, dst: Path) -> None:
+    cmd = [
+        "ffmpeg", "-v", "error", "-y", "-i", str(src), "-t", f"{end:.2f}",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", str(dst),
+    ]  # fmt: skip
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise ValueError(f"Nie udało się przyciąć {src.name}: {proc.stderr.strip()}")

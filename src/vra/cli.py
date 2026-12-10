@@ -70,8 +70,43 @@ def _load_profile(settings, name: str | None) -> dict | None:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+VIDEO_SUFFIXES = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"}
+CURVE_SUFFIXES = {".csv", ".json"}
+
+
+def _scan_folder(folder: Path) -> dict[str, Path]:
+    """One video, one retention screenshot and/or one curve file from a material's folder."""
+    if not folder.is_dir():
+        raise typer.BadParameter(f"{folder} nie jest folderem.")
+    groups: dict[str, list[Path]] = {"video": [], "image": [], "curve": []}
+    for p in sorted(folder.iterdir()):
+        if p.name.startswith("."):
+            continue
+        ext = p.suffix.lower()
+        key = "video" if ext in VIDEO_SUFFIXES else "image" if ext in IMAGE_SUFFIXES else None
+        key = key or ("curve" if ext in CURVE_SUFFIXES else None)
+        if key:
+            groups[key].append(p)
+    found: dict[str, Path] = {}
+    for key, files in groups.items():
+        if len(files) > 1:
+            names = ", ".join(f.name for f in files)
+            raise typer.BadParameter(f"W {folder.name} jest kilka plików typu {key} ({names}); zostaw jeden.")
+        if files:
+            found[key] = files[0]
+    return found
+
+
 @app.command()
 def analyze(
+    folder: Annotated[
+        Path | None,
+        typer.Argument(
+            help="Folder materiału (np. data/input/Tytuł): wideo + screenshot albo CSV; nazwa = tytuł.",
+            show_default=False,
+        ),
+    ] = None,
     file: Annotated[
         Path | None, typer.Option("--file", "-f", help="Lokalny plik wideo (najlepiej master).")
     ] = None,
@@ -127,10 +162,21 @@ def analyze(
     ] = None,
 ) -> None:
     """Analizuj materiał: krzywa + indeks mediów + zdarzenia + diagnoza AI + raport HTML."""
+    from vra.pipeline import slugify
+
+    if folder is not None:
+        found = _scan_folder(folder)
+        file = file or found.get("video")
+        curve_image = curve_image or found.get("image")
+        curve_file = curve_file or found.get("curve")
+        title = title or folder.name
+        analysis_id = analysis_id or slugify(folder.name)
+        parts = [f"{k}: {v.name}" for k, v in found.items()]
+        typer.echo(f"Folder „{folder.name}” → " + (", ".join(parts) or "nic nie znaleziono"))
     if file is None and not any((curve_file, youtube, facebook, curve_image)):
         raise typer.BadParameter("Podaj --file, --curve-file, --curve-image, --youtube i/lub --facebook.")
 
-    from vra.pipeline import STEPS, run_offline, slugify
+    from vra.pipeline import STEPS, run_offline
 
     settings = get_settings()
     skip_set = set(skip or [])
@@ -193,6 +239,8 @@ def analyze(
             typer.echo("Instagram: " + ", ".join(f"{k}={v:g}" for k, v in metrics.items()))
         except MetaAPIError as e:
             typer.secho(f"Instagram: {e} Pomijam metryki.", fg=typer.colors.YELLOW, err=True)
+    if curve_image and analysis_id is None:
+        analysis_id = slugify((file or curve_image).stem)
     if curve_image:
         from vra.sources.curve_from_image import parse_watch_time
 
@@ -201,11 +249,11 @@ def analyze(
         reported = parse_watch_time(avg_watch_time) or metrics.get("ig_reels_avg_watch_time_s")
         if reported:
             metrics["avg_watch_time_s"] = reported
-        curve = _curve_from_image(
+        curve, file = _curve_from_image(
             settings,
             curve_image,
             video=file,
-            analysis_id=analysis_id or slugify((file or curve_image).stem),
+            analysis_id=analysis_id,
             duration=duration,
             reported_avg_s=reported,
             force=force,
@@ -218,7 +266,7 @@ def analyze(
         curve=curve,
         platform=platform,
         fmt=fmt,
-        analysis_id=analysis_id or (slugify((file or curve_image).stem) if curve_image else external_id),
+        analysis_id=analysis_id or external_id,
         duration=duration,
         force=force,
         skip=skip_set,
@@ -317,22 +365,37 @@ def _curve_from_image(
             usage=usage,
         )
 
+    tail_note = None
     if video is not None:
         from vra.media.probe import probe
 
         duration = probe(video).duration
+        chart_s = record.reading.duration_s
+        if cfi.has_extra_tail(duration, chart_s):
+            samples = cfi.luma_samples(video, chart_s - 1.5, chart_s + 1.5)
+            end = cfi.find_outro_start(samples, chart_s) or chart_s
+            trimmed = out / "video_trimmed.mp4"
+            if force or not trimmed.exists():
+                cfi.trim_video(video, end, trimmed)
+            tail_note = (
+                f"Plik ma {duration:.1f} s, a wykres kończy się na {chart_s:g} s (pewnie plansza końcowa "
+                f"po pobraniu z aplikacji). Analizuję pierwsze {end:.1f} s."
+            )
+            duration, video = end, trimmed
     duration = duration or record.reading.duration_s
     if not duration:
         raise typer.BadParameter("Nie znam długości rolki: podaj --file albo --duration.")
     curve = cfi.reading_to_curve(record.reading, duration, f"image:{image.name}")
     reported = reported_avg_s or record.reading.avg_watch_time_s
     record.check = cfi.check_curve(curve, reported)
+    if tail_note:
+        record.check.warnings.insert(0, tail_note)
     out.mkdir(parents=True, exist_ok=True)
     record_path.write_text(record.model_dump_json(indent=2), encoding="utf-8")
     typer.echo(f"  ✓ krzywa ze screenshota: {len(curve.t)} punktów, start {record.check.start_pct:.0f}%")
     for w in record.check.warnings:
         typer.secho(f"  ⚠ {w}", fg=typer.colors.YELLOW)
-    return curve
+    return curve, video
 
 
 def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, force: bool):
@@ -521,7 +584,10 @@ def _refresh_patterns(settings, *, use_llm: bool, force: bool = False, quiet: bo
             note = "Bez modelu: same statystyki."
         else:
             if not quiet:
-                typer.echo(f"Wzorce: {len(stats.videos)} materiałów, reguły przez {settings.model}…")
+                from vra.report.render import plural
+
+                n = plural(len(stats.videos), "materiał", "materiały", "materiałów")
+                typer.echo(f"Wzorce: {n}, reguły przez {settings.model}…")
             try:
                 record, cached = rules.generate(
                     made[0], stats, model=settings.model, cache=cache, effort=settings.effort, force=force

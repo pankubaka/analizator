@@ -7,6 +7,8 @@
 - Po każdej analizie z diagnozą raport wzorców odświeża się sam; lista raportów ma do niego link. `--no-llm` (same statystyki), `--force`, `--show` (statystyki w terminalu).
 - TikTok: oficjalne API (Display / Business) nie udostępnia krzywej retencji, tylko progi (2 s, 6 s, 25/50/100%) i średni czas dla reklamodawców, więc krzywa idzie ze screenshota z aplikacji jak na Instagramie: `--curve-image tiktok.png --platform tiktok`.
 - Polskie nazwy tagów (`TAG_LABELS`) i odmiana liczebników w raportach.
+- Folder na materiał: `vra analyze "data/input/Tytuł"` sam bierze wideo, screenshot (albo CSV/JSON z krzywą), tytuł i ID z nazwy folderu.
+- Plansza końcowa w plikach pobranych z Instagrama/TikToka: gdy plik jest wyraźnie dłuższy niż oś wykresu, analizator znajduje moment przyciemnienia (spadek jasności ≥ 30% w okolicy końca osi), analizuje tylko rolkę (`video_trimmed.mp4`) i zapisuje ostrzeżenie w raporcie.
 
 ## Etap 3 — Instagram (screenshot) + Facebook
 
