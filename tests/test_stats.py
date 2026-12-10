@@ -110,11 +110,11 @@ def test_read_screens_picks_chart_and_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "_llm_client", lambda settings: (fake, 1))
     settings = Settings(VRA_DATA_DIR=tmp_path / "data")
     out = tmp_path / "data" / "x"
-    chart, metrics = cli._read_screens(settings, imgs, out, force=False)
+    chart, metrics, _ = cli._read_screens(settings, imgs, out, force=False)
     assert chart.name == "b_chart.png" and metrics == {"skip_rate": 0.4}
     cached = json.loads((out / "screens.json").read_text())
     assert {v["file"] for v in cached.values()} == {"a_stats.png", "b_chart.png"}
-    chart, _ = cli._read_screens(settings, imgs, out, force=False)
+    chart, _, _ = cli._read_screens(settings, imgs, out, force=False)
     assert chart.name == "b_chart.png" and fake.calls == 2  # second run from cache
 
 
@@ -134,3 +134,18 @@ def test_format_times():
     assert st.format_value("avg_watch_time_s", 194) == "3:14"
     assert st.format_value("avg_watch_time_s", 9.4) == "9,4 s"
     assert st.format_value("total_watch_time_s", 507300) == "141 h"
+
+
+def test_published_dates(tmp_path):
+    from datetime import date
+
+    from vra.sources import stats as st
+
+    r = st.ScreenReading(kind="stats", platform="instagram", stats=[], published_day=26, published_month=11)
+    assert st.published_date(r, today=date(2026, 12, 10)) == "2026-11-26"
+    r.published_month = 12
+    r.published_day = 20
+    assert st.published_date(r, today=date(2026, 12, 10)) == "2025-12-20"
+    f = tmp_path / "stats.txt"
+    f.write_text("wyświetlenia: 1200\ndata: 26.11.2026\n", encoding="utf-8")
+    assert st.read_published(f) == "2026-11-26"

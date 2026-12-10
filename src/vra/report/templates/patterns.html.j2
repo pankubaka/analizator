@@ -39,6 +39,22 @@
   .down { color: var(--drop); } .up { color: var(--spike); }
   .hit { border-color: var(--spike); color: var(--spike); }
   a { color: inherit; }
+  .viz-root { --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666; --series-1: #257de0; --series-2: #f47230; }
+  @media (prefers-color-scheme: dark) { .viz-root { --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c; --series-1: #338ced; --series-2: #e76624; } }
+  .chart { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart .axis { fill: var(--text-secondary); font-size: 11px; }
+  .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+  .chart .line.s1 { stroke: var(--series-1); } .chart .line.s2 { stroke: var(--series-2); }
+  .chart .dot { stroke: var(--card); stroke-width: 2; } .chart .dot.s1 { fill: var(--series-1); } .chart .dot.s2 { fill: var(--series-2); }
+  .chart .end { fill: var(--text-primary); font-size: 12px; }
+  .chart .cross { stroke: var(--text-secondary); stroke-dasharray: 3 3; }
+  .chart .hit-area { fill: transparent; cursor: default; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .legend i.s1 { background: var(--series-1); } .legend i.s2 { background: var(--series-2); }
+  .tip { position: absolute; top: 40px; max-width: 250px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
   .tabs { display: flex; gap: 8px; margin: 10px 0; }
   .tabs a { text-decoration: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; font-size: 14px; }
   .tabs a.on { border-color: var(--fg); font-weight: 600; }
@@ -69,6 +85,53 @@
     <p class="muted">{{ rules_note }}</p>
     {% endif %}
   </section>
+
+  <h2>Retencja w czasie</h2>
+  {% if trend.ready %}
+  <div class="muted">Średnia retencja i retencja po 3 s według daty publikacji, {{ trend.n|plural("materiał", "materiały", "materiałów") }}. Od pierwszego do ostatniego: {{ ("%+.1f"|format(trend.change_pp))|replace(".", ",") }} p.p. średniej retencji. Najedź na punkt, żeby zobaczyć materiał.</div>
+  <div class="viz-root chart">
+    <div class="legend"><span><i class="s1"></i>średnia retencja</span><span><i class="s2"></i>po 3 s</span></div>
+    <svg viewBox="0 0 {{ trend.w }} {{ trend.h }}" role="img" aria-label="Retencja według daty publikacji">
+      {% for g in trend.grid %}<line class="grid" x1="{{ trend.left }}" x2="{{ trend.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="axis" x="{{ trend.left - 6 }}" y="{{ g.y + 4 }}" text-anchor="end">{{ g.label }}</text>{% endfor %}
+      {% for t in trend.ticks %}<text class="axis" x="{{ t.x }}" y="{{ trend.bottom + 20 }}" text-anchor="{{ 'start' if loop.first else 'end' }}">{{ t.label }}</text>{% endfor %}
+      <line class="cross" id="cross" x1="0" x2="0" y1="{{ trend.grid[-1].y }}" y2="{{ trend.bottom }}" visibility="hidden"/>
+      {% for s in trend.series %}
+      <path class="line {{ s.cls }}" d="{{ s.path }}"/>
+      {% for p in s.points %}<circle class="dot {{ s.cls }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4"/>{% endfor %}
+      <text class="end" x="{{ s.end.x + 10 }}" y="{{ s.end.ly + 4 }}">{{ s.label }}</text>
+      {% endfor %}
+      {% for c in trend.columns %}<rect class="hit-area" x="{{ c.x - 14 }}" y="{{ trend.grid[-1].y }}" width="28" height="{{ trend.bottom - trend.grid[-1].y }}" data-i="{{ loop.index0 }}"/>{% endfor %}
+    </svg>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+  <details class="card"><summary>Tabela</summary>
+    <table><tr><th>data</th><th>materiał</th><th>średnia</th><th>po 3 s</th><th>wyświetlenia</th></tr>
+    {% for c in trend.columns %}<tr><td>{{ c.date }}</td><td>{{ c.title }}</td><td class="n">{{ fmt(c.avg, "pct") }}</td><td class="n">{{ fmt(c.r3, "pct") }}</td><td class="n">{{ stat({"views": c.views} if c.views is not none else {}, "views") }}</td></tr>{% endfor %}
+    </table></details>
+  <script>
+    (() => {
+      const cols = {{ trend.columns|tojson }};
+      const tip = document.getElementById("tip"), cross = document.getElementById("cross");
+      const pct = v => v == null ? "—" : (v * 100).toFixed(0) + "%";
+      document.querySelectorAll(".hit-area").forEach(r => {
+        r.addEventListener("mouseenter", () => {
+          const c = cols[+r.dataset.i];
+          tip.innerHTML = "";
+          const b = document.createElement("b"); b.textContent = c.title; tip.append(b);
+          tip.append(document.createElement("br"), `${c.date} · średnia ${pct(c.avg)} · po 3 s ${pct(c.r3)}`);
+          tip.hidden = false;
+          const svg = r.ownerSVGElement, k = svg.clientWidth / svg.viewBox.baseVal.width;
+          tip.style.left = Math.min(c.x * k + 12, svg.clientWidth - 260) + "px";
+          cross.setAttribute("x1", c.x); cross.setAttribute("x2", c.x); cross.setAttribute("visibility", "visible");
+        });
+        r.addEventListener("mouseleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+      });
+    })();
+  </script>
+  {% else %}
+  <p class="muted">Wykres pojawi się, gdy będą co najmniej 2 materiały z datą publikacji (teraz: {{ trend.dated }}).</p>
+  {% endif %}
+  {% if trend.undated %}<p class="muted">Bez daty publikacji: {{ trend.undated|join(", ") }}. Dodaj do folderu screenshot statystyk z widoczną datą albo plik stats.txt z linią <code>data: 2026-11-26</code>.</p>{% endif %}
 
   <h2>Szczegóły</h2>
 

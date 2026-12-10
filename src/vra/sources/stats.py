@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -209,6 +210,36 @@ def parse_stats_file(path: Path) -> dict[str, float]:
     return out
 
 
+def published_date(reading: ScreenReading, today: date | None = None) -> str | None:
+    """ISO date; a missing year is the latest one that does not put the date in the future."""
+    if not reading.published_day or not reading.published_month:
+        return None
+    today = today or date.today()
+    year = reading.published_year or today.year
+    try:
+        d = date(year, reading.published_month, reading.published_day)
+        if reading.published_year is None and d > today:
+            d = date(year - 1, reading.published_month, reading.published_day)
+    except ValueError:
+        return None
+    return d.isoformat()
+
+
+def read_published(path: Path) -> str | None:
+    """`data: 2026-11-26` (also 26.11.2026) in stats.txt → ISO date."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\s*(data|data publikacji|opublikowano|published)\s*[:=]\s*(\S+)", line, re.I)
+        if not m:
+            continue
+        raw = m.group(2)
+        for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%d/%m/%Y"):
+            try:
+                return datetime.strptime(raw, fmt).date().isoformat()
+            except ValueError:
+                pass
+    return None
+
+
 def label(name: str) -> str:
     return STAT_LABELS.get(name) or RATE_LABELS.get(name) or name
 
@@ -246,6 +277,9 @@ class ScreenReading(BaseModel):
     )
     platform: Literal["instagram", "tiktok", "youtube", "facebook", "unknown"]
     stats: list[StatItem]
+    published_day: int | None = Field(None, description="Dzień publikacji materiału, jeśli widać datę.")
+    published_month: int | None = Field(None, description="Miesiąc publikacji 1–12, jeśli widać datę.")
+    published_year: int | None = Field(None, description="Rok publikacji, tylko jeśli jest napisany.")
 
 
 SCREEN_SYSTEM = """\
@@ -266,6 +300,8 @@ follows_rate albo engagement_rate.
 podaj oba: shares i shares_rate. Reposty to reposts.
 - Skróty rozwiń (1,2 tys. → 1200, 3,4 mln → 3400000), procenty podaj jako ułamek (42% → 0.42).
 - vs_typical: „Wyższy” → higher, „Niższy” → lower, gdy aplikacja tak porównuje; inaczej null.
+- published_*: data publikacji materiału, jeśli ją widać (np. „Opublikowano 26 listopada”, \
+„26 lis”). Rok tylko, gdy jest napisany; inaczej null. Gdy daty nie ma, wszystkie trzy null.
 - Pomiń liczby dotyczące innych okresów albo innych materiałów."""
 
 

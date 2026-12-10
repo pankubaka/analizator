@@ -108,7 +108,9 @@ def _scan_folder(folder: Path) -> dict:
     return found
 
 
-def _read_screens(settings, images: list[Path], out: Path, *, force: bool) -> tuple[Path | None, dict]:
+def _read_screens(
+    settings, images: list[Path], out: Path, *, force: bool
+) -> tuple[Path | None, dict, str | None]:
     """Classify screenshots (retention chart vs stats) and read their numbers; cached per image."""
     import json
 
@@ -121,9 +123,12 @@ def _read_screens(settings, images: list[Path], out: Path, *, force: bool) -> tu
     client = None
     chart: Path | None = None
     metrics: dict[str, float] = {}
+    published: str | None = None
     for image in images:
         sha = st.image_sha(image)
         entry = cache.get(sha)
+        if entry is not None and "published_day" not in entry["reading"]:
+            entry = None  # read before publish dates were extracted
         if entry is None:
             if client is None:
                 made = _llm_client(settings)
@@ -152,12 +157,13 @@ def _read_screens(settings, images: list[Path], out: Path, *, force: bool) -> tu
             chart = image
         for k, v in st.screen_stats(reading).items():
             metrics.setdefault(k, v)
+        published = published or st.published_date(reading)
     if cache:
         out.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
     if chart is None and len(images) == 1:
         chart = images[0]
-    return chart, metrics
+    return chart, metrics, published
 
 
 @app.command()
@@ -336,15 +342,17 @@ def analyze(
         analysis_id = slugify((file or curve_image or images[0]).stem)
     metrics = st.normalize(metrics)
     if images:
-        chart, screen_metrics = _read_screens(
+        chart, screen_metrics, screen_published = _read_screens(
             settings, images, settings.analysis_dir(analysis_id), force=force
         )
         if curve_image is None and curve_file is None and curve is None:
             curve_image = chart
         for k, v in screen_metrics.items():
             metrics.setdefault(k, v)
+        published_at = published_at or screen_published
     if stats_file is not None:
         metrics.update(st.parse_stats_file(stats_file))
+        published_at = st.read_published(stats_file) or published_at
         style = style or st.read_style(stats_file)
     metrics = st.with_rates(metrics)
     if metrics:

@@ -195,3 +195,21 @@ def test_stats_file_hit_flag(tmp_path):
     f = tmp_path / "stats.txt"
     f.write_text("hit: tak\nwyświetlenia: 250 tys.\n")
     assert parse_stats_file(f) == {"views": 250_000, "hit": 1.0}
+
+
+def test_trend_geometry():
+    from vra.patterns.aggregate import VideoRow
+    from vra.patterns.trend import trend
+
+    def row(i, day, avg):
+        return VideoRow(
+            id=str(i), title=f"v{i}", platform="instagram", profile=None, duration_s=10,
+            average_retention=avg, retention_3s=avg + 0.1, hook_loss_pp=None, hook_tags=[], drops=0,
+            cuts_per_min=None, published_at=day,
+        )  # fmt: skip
+
+    assert not trend([row(1, "2026-11-01", 0.5), row(2, None, 0.6)])["ready"]
+    t = trend([row(2, "2026-11-20", 0.6), row(1, "2026-11-01", 0.5), row(3, None, 0.4)])
+    assert t["ready"] and t["n"] == 2 and round(t["change_pp"], 1) == 10.0
+    assert t["undated"] == ["v3"] and [c["title"] for c in t["columns"]] == ["v1", "v2"]
+    assert t["series"][0]["path"].startswith("M")

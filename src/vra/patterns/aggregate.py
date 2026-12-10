@@ -33,6 +33,7 @@ class VideoRow(BaseModel):
     hit: bool = False
     hit_reason: str | None = None
     style: str | None = None  # SummaryDiagnosis.content_style
+    published_at: str | None = None  # ISO date (YouTube API, IG screenshot or stats.txt)
 
 
 class TagStat(BaseModel):
@@ -186,8 +187,8 @@ def _compare_hits(rows: list[VideoRow]) -> list[HitComparison]:
 
 def collect(conn: sqlite3.Connection, data_dir: Path, platform: str | None = None) -> PatternStats:
     videos = conn.execute(
-        "SELECT id, COALESCE(title, id), COALESCE(platform, 'other'), profile, COALESCE(duration_s, 0) "
-        "FROM videos ORDER BY created_at"
+        "SELECT id, COALESCE(title, id), COALESCE(platform, 'other'), profile, COALESCE(duration_s, 0), "
+        "published_at FROM videos ORDER BY created_at"
     ).fetchall()
     if platform is not None:  # platforms have different audiences: never mix them
         videos = [v for v in videos if v[2] == platform]
@@ -218,7 +219,7 @@ def collect(conn: sqlite3.Connection, data_dir: Path, platform: str | None = Non
 
     rows: list[VideoRow] = []
     edit_windows: dict[str, list[float]] = {"drop": [], "hold": [], "video": []}
-    for vid, title, platform, profile, duration in videos:
+    for vid, title, platform, profile, duration, published in videos:
         m = metrics.get(vid, {})
         evs = by_video.get(vid, [])
         cuts = _scenes(data_dir, vid)
@@ -245,6 +246,7 @@ def collect(conn: sqlite3.Connection, data_dir: Path, platform: str | None = Non
                 cuts_per_min=round(video_rate, 2) if video_rate is not None else None,
                 stats=_video_stats(m),
                 style=_style_override(data_dir, vid) or styles.get(vid),
+                published_at=(published or "")[:10] or None,
             )
         )
     _mark_hits(rows)

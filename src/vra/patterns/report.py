@@ -8,6 +8,7 @@ from pathlib import Path
 from vra.analysis.prompts import STYLES, TAG_LABELS
 from vra.patterns.aggregate import MIN_VIDEOS, PatternStats, _fmt
 from vra.patterns.rules import RulesRecord
+from vra.patterns.trend import trend
 from vra.report.render import _env
 
 CONF = {"low": "słaba pewność", "medium": "średnia pewność", "high": "wysoka pewność"}
@@ -64,6 +65,7 @@ def render_patterns(
             styles=STYLES,
             generated=datetime.now().strftime("%Y-%m-%d %H:%M"),
             platform_label=PLATFORM_LABELS.get(platform, platform),
+            trend=trend(stats.videos),
             nav=[(PLATFORM_LABELS.get(p, p), page_name(p), p == platform) for p in platforms or []],
         )
     )
