@@ -225,7 +225,7 @@ def format_value(name: str, value: float) -> str:
     if value >= 1e6:
         return f"{value / 1e6:.1f} mln".replace(".", ",")
     if value >= 1e4:
-        return f"{value / 1e3:.1f} tys.".replace(".", ",")
+        return f"{value / 1e3:.1f}".replace(".", ",") + " tys."
     return f"{value:,.0f}".replace(",", " ")
 
 
