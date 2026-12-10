@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -82,7 +83,7 @@ w sekundach; w przeciwnym razie zwróć null."""
 def image_block(path: Path) -> dict:
     media = MEDIA_TYPES.get(path.suffix.lower())
     if media is None:
-        raise ValueError(f"Nieobsługiwany format obrazu: {path.suffix} (PNG, JPG, WEBP)")
+        raise ValueError(f"Nieobsługiwany format obrazu: {path.suffix} (PNG, JPG, WEBP, HEIC)")
     data = base64.standard_b64encode(path.read_bytes()).decode("ascii")
     return {"type": "image", "source": {"type": "base64", "media_type": media, "data": data}}
 
@@ -173,9 +174,29 @@ class ImageCurveRecord(BaseModel):
     usage: llm.Usage
 
 
+HEIF_SUFFIXES = {".heic", ".heif"}
+
+
+def convert_heif(src: Path, dst: Path) -> None:
+    """iPhone screenshots are HEIC; the model needs PNG/JPEG. sips on macOS, ffmpeg elsewhere."""
+    if shutil.which("sips"):
+        cmd = ["sips", "-s", "format", "png", str(src), "--out", str(dst)]
+    else:
+        cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(src), "-frames:v", "1", str(dst)]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0 or not dst.exists():
+        raise ValueError(f"Nie udało się przekonwertować {src.name} do PNG: {proc.stderr.strip()}")
+
+
 def store_image(src: Path, out: Path) -> str:
+    """Copy the screenshot next to the analysis (HEIC converted to PNG); returns the file name."""
     out.mkdir(parents=True, exist_ok=True)
-    name = f"curve_source{src.suffix.lower()}"
+    suffix = src.suffix.lower()
+    if suffix in HEIF_SUFFIXES:
+        name = "curve_source.png"
+        convert_heif(src, out / name)
+        return name
+    name = f"curve_source{suffix}"
     if src.resolve() != (out / name).resolve():
         shutil.copyfile(src, out / name)
     return name

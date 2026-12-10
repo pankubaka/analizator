@@ -1,6 +1,8 @@
 """Stage 3 without network: screenshot curve reading/checks, Facebook and Instagram parsing."""
 
 import json
+import shutil
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -189,3 +191,18 @@ def test_cli_curve_image_end_to_end(tmp_path, monkeypatch):
         assert r.exit_code == 0 and "curve_image.json (cache)" in r.output
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.skipif(shutil.which("sips") is None, reason="sips (macOS) needed to make a HEIC")
+def test_store_image_converts_heic(tmp_path):
+    from PIL import Image
+
+    png = tmp_path / "shot.png"
+    Image.new("RGB", (64, 64), (200, 80, 255)).save(png)
+    heic = tmp_path / "IMG_0001.HEIC"
+    subprocess.run(
+        ["sips", "-s", "format", "heic", str(png), "--out", str(heic)], check=True, capture_output=True
+    )
+    name = cfi.store_image(heic, tmp_path / "out")
+    assert name == "curve_source.png"
+    assert cfi.image_block(tmp_path / "out" / name)["source"]["media_type"] == "image/png"

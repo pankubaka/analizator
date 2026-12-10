@@ -293,13 +293,16 @@ def _curve_from_image(
         if made is None:
             typer.secho("Odczyt krzywej ze screenshota wymaga modelu.", fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1)
+        try:
+            name = cfi.store_image(image, out)
+        except ValueError as e:
+            raise typer.BadParameter(str(e)) from e
         typer.echo(f"Odczyt krzywej ze screenshota ({settings.model})…")
         try:
-            reading, usage = cfi.read_curve_image(made[0], image, model=settings.model)
+            reading, usage = cfi.read_curve_image(made[0], out / name, model=settings.model)
         except llm.LLMError as e:
             typer.secho(str(e), fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from e
-        name = cfi.store_image(image, out)
         record = cfi.ImageCurveRecord(
             image=name,
             model=settings.model,

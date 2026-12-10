@@ -2,7 +2,7 @@
 
 ## Etap 3 — Instagram (screenshot) + Facebook
 
-- `--curve-image`: odczyt krzywej retencji ze screenshota przez Claude vision (backend z `VRA_LLM_BACKEND`, domyślnie subskrypcja), JSON walidowany przez pydantic, cache w `curve_image.json`, kopia obrazka `curve_source.*`.
+- `--curve-image`: odczyt krzywej retencji ze screenshota przez Claude vision (backend z `VRA_LLM_BACKEND`, domyślnie subskrypcja), JSON walidowany przez pydantic, cache w `curve_image.json`, kopia obrazka `curve_source.*`; screenshoty HEIC z iPhone'a konwertowane do PNG (sips, poza macOS ffmpeg).
 - Kontrola odczytu: start 80–120%, brak wzrostów > 3 pp, ≥ 10 punktów, średni czas oglądania z pola pod krzywą vs. `--avg-watch-time` albo metryka z IG API (±25%).
 - `--facebook <VIDEO_ID>`: krzywa rolki (`post_video_retention_graph`, zapasowo `total_video_retention_graph`) i metadane z Graph API przez httpx.
 - `--instagram <MEDIA_ID>`: metryki rolki (wyświetlenia, zasięg, zapisania, udostępnienia, średni i łączny czas oglądania).
