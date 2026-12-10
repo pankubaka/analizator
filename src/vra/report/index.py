@@ -50,6 +50,7 @@ def collect(data_dir: Path) -> list[dict]:
                 "headline": summary.get("headline"),
                 "stats": _key_stats(m.get("metrics") or {}),
                 "href": f"{out.name}/report.html",
+                "thumb": f"{out.name}/thumb.jpg" if (out / "thumb.jpg").exists() else None,
             }
         )
     rows.sort(key=lambda r: r["sort_key"], reverse=True)

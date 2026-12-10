@@ -85,6 +85,12 @@ class EventDiagnosis(BaseModel):
     tags: list[Tag]
 
 
+class AltHook(BaseModel):
+    hook: str = Field(description="Gotowe otwarcie: co widać i co pada w pierwszych 1–3 s.")
+    why: str = Field(description="Dlaczego zatrzyma widza w tym materiale, jedno zdanie.")
+    from_base: bool = Field(description="True, jeśli to schemat z bazy hooków twórcy.")
+
+
 class HookDiagnosis(BaseModel):
     promise: str = Field(description="Co obiecuje tytuł i początek filmu.")
     first_frame: str = Field(description="Ocena pierwszego kadru.")
@@ -94,6 +100,9 @@ class HookDiagnosis(BaseModel):
     fix_this_video: str
     fix_next_time: str
     tags: list[Tag]
+    alternative_hooks: list[AltHook] = Field(
+        default_factory=list, description="Trzy alternatywne otwarcia dla tego materiału."
+    )
 
 
 class PriorityFix(BaseModel):
@@ -203,7 +212,17 @@ EVENT_TASK = {
 HOOK_TASK = """\
 To jest HOOK, czyli początek filmu. Oceń obietnicę (tytuł vs. to, co widz dostaje na początku), \
 pierwszy kadr, pierwsze zdanie i tempo. Wyjaśnij, skąd bierze się odpływ w tym fragmencie, \
-i zaproponuj lepszy początek."""
+i zaproponuj lepszy początek.
+W alternative_hooks podaj trzy konkretne alternatywne otwarcia dla tego materiału, \
+z materiału, który już jest nagrany, albo z łatwą dokrętką."""
+
+HOOK_BASE_TASK = """\
+Twórca ma własną bazę sprawdzonych hooków (poniżej). W alternative_hooks najpierw dopasuj \
+do tego materiału 2–3 schematy z bazy (from_base: true), przepisane konkretnie pod jego treść; \
+dopiero gdy nic z bazy nie pasuje, zaproponuj własny (from_base: false).
+
+Baza hooków twórcy:
+{hooks}"""
 
 SUMMARY_TASK = """\
 Na podstawie metryk i diagnoz poszczególnych zdarzeń napisz podsumowanie w dwóch warstwach.

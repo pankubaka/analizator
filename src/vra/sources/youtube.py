@@ -28,6 +28,7 @@ class YouTubeMeta(BaseModel):
     published_at: str  # ISO date-time
     channel_id: str | None = None
     stats: dict[str, float] = {}  # views / likes / comments from Data API `statistics`
+    thumbnail_url: str | None = None
 
 
 class YouTubeAuthError(RuntimeError):
@@ -41,6 +42,13 @@ def parse_iso_duration(value: str) -> float:
         raise ValueError(f"unsupported duration: {value}")
     d, h, mi, s = m.groups()
     return int(d or 0) * 86400 + int(h or 0) * 3600 + int(mi or 0) * 60 + float(s or 0)
+
+
+def _best_thumbnail(thumbs: dict) -> str | None:
+    for size in ("maxres", "standard", "high", "medium", "default"):
+        if thumbs.get(size, {}).get("url"):
+            return thumbs[size]["url"]
+    return None
 
 
 def parse_video_resource(resp: dict, video_id: str) -> YouTubeMeta:
@@ -58,6 +66,7 @@ def parse_video_resource(resp: dict, video_id: str) -> YouTubeMeta:
         published_at=it["snippet"]["publishedAt"],
         channel_id=it["snippet"].get("channelId"),
         stats=stats,
+        thumbnail_url=_best_thumbnail(it["snippet"].get("thumbnails") or {}),
     )
 
 

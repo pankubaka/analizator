@@ -20,6 +20,11 @@
   a.row { display: block; text-decoration: none; color: inherit; background: var(--card);
           border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
   a.row:hover { border-color: var(--accent); }
+  a.item { display: flex; gap: 14px; align-items: flex-start; }
+  .info { flex: 1; min-width: 0; }
+  .thumb { flex: 0 0 auto; height: 96px; border-radius: 8px; object-fit: cover; background: var(--line); }
+  .thumb.wide { width: 170px; } .thumb.tall { width: 54px; }
+  @media (max-width: 560px) { .thumb.wide { width: 110px; height: 62px; } .thumb.tall { height: 62px; width: 35px; } }
   a.patterns { margin-top: 20px; border-color: var(--accent); }
   .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   .top b { font-size: 17px; }
@@ -38,7 +43,9 @@
   <input id="q" type="search" placeholder="Szukaj po tytule albo platformie…" autocomplete="off">
   <div id="list">
   {% for r in rows %}
-    <a class="row" href="{{ r.href }}" data-q="{{ (r.title ~ ' ' ~ r.platform ~ ' ' ~ r.format)|lower }}">
+    <a class="row item" href="{{ r.href }}" data-q="{{ (r.title ~ ' ' ~ r.platform ~ ' ' ~ r.format)|lower }}">
+      {% if r.thumb %}<img class="thumb {{ 'tall' if r.format == 'reel' else 'wide' }}" src="{{ r.thumb }}" alt="" loading="lazy">{% else %}<div class="thumb wide"></div>{% endif %}
+      <div class="info">
       <div class="top"><b>{{ r.title }}</b><span class="muted">{{ r.created_at }}</span></div>
       <div class="stats">
         <span>{{ r.platform }} · {{ r.format }} · {{ r.duration|mmss }}</span>
@@ -48,6 +55,7 @@
         {% for x in r.stats %}<span>{{ x }}</span>{% endfor %}
       </div>
       {% if r.headline %}<p class="headline">{{ r.headline }}</p>{% endif %}
+      </div>
     </a>
   {% endfor %}
   </div>

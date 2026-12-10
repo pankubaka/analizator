@@ -27,6 +27,7 @@ class VideoMeta(BaseModel):
     duration: float
     profile: dict | None = None
     metrics: dict[str, float] = {}
+    hooks: str | None = None  # the creator's hook base (free text), used for the hook only
 
 
 METRIC_LABELS = {

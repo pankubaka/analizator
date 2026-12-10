@@ -73,3 +73,22 @@ def test_youtube_stats():
     }
     assert parse_stats_report(report) == {"views": 1200, "shares": 14, "total_watch_time_s": 1800}
     assert parse_stats_report({"rows": []}) == {}
+
+
+def test_youtube_thumbnail_pick():
+    resp = {
+        "items": [
+            {
+                "snippet": {
+                    "title": "T",
+                    "publishedAt": "2026-01-01T00:00:00Z",
+                    "thumbnails": {
+                        "high": {"url": "https://i.ytimg.com/vi/abc/hq.jpg"},
+                        "default": {"url": "d"},
+                    },
+                },
+                "contentDetails": {"duration": "PT1M"},
+            }
+        ]
+    }
+    assert parse_video_resource(resp, "abc").thumbnail_url == "https://i.ytimg.com/vi/abc/hq.jpg"

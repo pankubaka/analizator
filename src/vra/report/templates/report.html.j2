@@ -68,6 +68,7 @@
   .points { margin: 0 0 6px; padding-left: 20px; }
   .points li { margin: 4px 0; }
   .tldr h3 { margin: 14px 0 6px; }
+  .alt li { margin: 8px 0; }
   .quick { margin: 0; padding-left: 20px; }
   .quick li { margin: 6px 0; }
   .when { display: inline-block; min-width: 96px; margin-right: 8px; font-variant-numeric: tabular-nums;
@@ -163,6 +164,10 @@
     {% if summary.quick_fixes %}
     <h3>Co poprawić</h3>
     <ol class="quick">{% for q in summary.quick_fixes %}<li><span class="when">{{ q.when }}</span>{{ q.action }}</li>{% endfor %}</ol>
+    {% if hook and hook.diagnosis and hook.diagnosis.alternative_hooks %}
+    <h3>Inne otwarcia</h3>
+    <ol class="quick">{% for a in hook.diagnosis.alternative_hooks[:3] %}<li>{{ a.hook }}{% if a.from_base %} <span class="tag">z bazy</span>{% endif %}</li>{% endfor %}</ol>
+    {% endif %}
     {% endif %}
   </div>
   {% endif %}
@@ -212,6 +217,10 @@
         <p><b>Obietnica:</b> {{ d.promise }}<br><b>Pierwszy kadr:</b> {{ d.first_frame }}<br>
            <b>Pierwsze zdanie:</b> {{ d.first_sentence }}<br><b>Tempo:</b> {{ d.pace }}</p>
         {{ hypotheses(d) }}
+        {% if d.alternative_hooks %}
+        <h3 style="margin-top:14px">Alternatywne otwarcia</h3>
+        <ol class="alt">{% for a in d.alternative_hooks %}<li>{{ a.hook }}{% if a.from_base %} <span class="tag">z Twojej bazy</span>{% endif %}<div class="muted">{{ a.why }}</div></li>{% endfor %}</ol>
+        {% endif %}
       {% elif hook.warning %}<p class="warn">Diagnoza nieudana: {{ hook.warning }}</p>
       {% else %}<p class="muted">Brak diagnozy AI.</p>{% endif %}
     </div>

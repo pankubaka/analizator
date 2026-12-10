@@ -278,6 +278,12 @@ def analyze(
             title = title or meta.title
             published_at = meta.published_at
             metrics.update(meta.stats)
+            if meta.thumbnail_url:
+                from vra.media.thumb import THUMB, download_thumbnail
+
+                thumb_dir = settings.analysis_dir(analysis_id or youtube)
+                thumb_dir.mkdir(parents=True, exist_ok=True)
+                download_thumbnail(meta.thumbnail_url, thumb_dir / THUMB)
             try:
                 metrics.update(yt.fetch_stats(creds, meta))
             except Exception as e:  # stats are a bonus; never block the analysis
@@ -518,6 +524,22 @@ def _curve_from_image(
     return curve, video
 
 
+HOOKS_MAX_CHARS = 12_000
+
+
+def _load_hooks(settings) -> str | None:
+    path = settings.hooks_file.expanduser()
+    if not path.exists():
+        return None
+    text = path.read_text(encoding="utf-8").strip()
+    if len(text) > HOOKS_MAX_CHARS:
+        typer.secho(
+            f"Baza hooków ma {len(text)} znaków; biorę pierwsze {HOOKS_MAX_CHARS}.", fg=typer.colors.YELLOW
+        )
+        text = text[:HOOKS_MAX_CHARS]
+    return text or None
+
+
 def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, force: bool):
     from vra.analysis import diagnose, llm
     from vra.analysis.context import Artefacts, VideoMeta
@@ -533,13 +555,16 @@ def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, fo
         duration=m.duration,
         profile=profile_dict,
         metrics=m.metrics,
+        hooks=_load_hooks(settings),
     )
     profile = PROFILES[m.format]
     existing = diagnose.load_diagnoses(out, settings.model)
     if no_llm:
         return existing if existing.entries else None
 
-    cached_ids = set() if force else {k for k, v in existing.entries.items() if v.result is not None}
+    cached_ids = (
+        set() if force else {k for k, v in existing.entries.items() if diagnose.is_fresh(v, v.kind, meta)}
+    )
     p = diagnose.plan(out, art, meta, profile, settings.model, cached_ids)
     typer.echo("")
     if p.items:
@@ -598,6 +623,11 @@ def _finish(
     from vra.storage import db
 
     manifest = json.loads((out / "analysis.json").read_text(encoding="utf-8"))
+    from vra.media.thumb import THUMB, frame_thumbnail
+
+    video = Path(manifest["file"]) if manifest.get("file") else None
+    if not (out / THUMB).exists() and video is not None and video.exists():
+        frame_thumbnail(video, out / THUMB, manifest.get("duration") or 1.0)
     events = json.loads((out / "events.json").read_text(encoding="utf-8"))
     curve = json.loads((out / "curve.json").read_text(encoding="utf-8"))["raw"]
     conn = db.connect(settings.db_path)

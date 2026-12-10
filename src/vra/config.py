@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     data_dir: Path = Field(Path("./data"), validation_alias=_env("VRA_DATA_DIR"))
     # Open the report in the default browser when an analysis finishes.
     open_reports: bool = Field(True, validation_alias=_env("VRA_OPEN_REPORTS"))
+    # The creator's own hook ideas, suggested as alternatives in the hook diagnosis.
+    hooks_file: Path = Field(Path("~/.vra/hooks.md"), validation_alias=_env("VRA_HOOKS_FILE"))
 
     # "auto" -> large-v3 on GPU, small on CPU
     whisper_model: str = Field("auto", validation_alias=_env("VRA_WHISPER_MODEL"))
