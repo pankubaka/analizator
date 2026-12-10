@@ -43,7 +43,7 @@ uv run vra analyze --youtube <VIDEO_ID> --file master.mp4 --dry-run
 uv run vra report <analysis_id>
 ```
 
-Raport: `data/<id>/report.html` (otwiera się offline; miniatury z katalogu `frames/` obok). Profil kanału: `--profile kanal-nintendo` (plik `config/profiles/kanal-nintendo.yaml`, wzór w `example.yaml`).
+Raport: `data/<id>/report.html` otwiera się sam w przeglądarce po analizie (`--no-open` albo `VRA_OPEN_REPORTS=0` to wyłącza; działa offline, miniatury z katalogu `frames/` obok). Lista wszystkich analiz jest w `data/index.html` i odświeża się po każdej analizie, więc wystarczy ją raz dodać do zakładek. Z terminala: `uv run vra open` (lista) albo `uv run vra open <id>` (raport). Profil kanału: `--profile kanal-nintendo` (plik `config/profiles/kanal-nintendo.yaml`, wzór w `example.yaml`).
 
 ## Instagram i Facebook (Etap 3)
 

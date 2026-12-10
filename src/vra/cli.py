@@ -125,6 +125,10 @@ def analyze(
     ] = False,
     no_llm: Annotated[bool, typer.Option("--no-llm", help="Bez diagnoz AI (sam raport z danymi).")] = False,
     force: Annotated[bool, typer.Option("--force", help="Przelicz wszystko mimo cache.")] = False,
+    open_report: Annotated[
+        bool | None,
+        typer.Option("--open/--no-open", help="Otwórz raport w przeglądarce (domyślnie VRA_OPEN_REPORTS)."),
+    ] = None,
 ) -> None:
     """Analizuj materiał: krzywa + indeks mediów + zdarzenia + diagnoza AI + raport HTML."""
     if file is None and not any((curve_file, youtube, facebook, curve_image)):
@@ -246,7 +250,7 @@ def analyze(
         typer.echo(f"  {e.id:<11} {_mmss(e.t_start)}-{_mmss(e.t_end)}  {-e.loss_pp:+.1f} p.p.")
 
     diagnoses = _diagnose(settings, result, profile_dict, dry_run=dry_run, no_llm=no_llm, force=force)
-    _finish(settings, result.dir, diagnoses)
+    _finish(settings, result.dir, diagnoses, open_report=False if dry_run else open_report)
 
 
 def _llm_client(settings):
@@ -393,9 +397,16 @@ def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, fo
         return diagnose.load_diagnoses(out, settings.model)
 
 
-def _finish(settings, out: Path, diagnoses) -> None:
+def _open_in_browser(path: Path) -> None:
+    import webbrowser
+
+    webbrowser.open(path.resolve().as_uri())
+
+
+def _finish(settings, out: Path, diagnoses, *, open_report: bool | None = None) -> None:
     import json
 
+    from vra.report.index import build_index
     from vra.report.render import render_report
     from vra.storage import db
 
@@ -430,7 +441,11 @@ def _finish(settings, out: Path, diagnoses) -> None:
     path = render_report(out, manifest, diagnoses)
     if diagnoses and diagnoses.entries and diagnoses.backend == "api":
         typer.echo(f"Koszt diagnoz łącznie: ${diagnoses.total.cost_usd:.4f}")
+    index = build_index(settings.data_dir)
     typer.secho(f"\nRaport: {path.resolve()}", fg=typer.colors.GREEN)
+    typer.echo(f"Wszystkie raporty: {index.resolve()}")
+    if settings.open_reports if open_report is None else open_report:
+        _open_in_browser(path)
 
 
 def _mmss(t: float) -> str:
@@ -439,7 +454,12 @@ def _mmss(t: float) -> str:
 
 
 @app.command()
-def report(analysis_id: str) -> None:
+def report(
+    analysis_id: str,
+    open_report: Annotated[
+        bool | None, typer.Option("--open/--no-open", help="Otwórz raport w przeglądarce.")
+    ] = None,
+) -> None:
     """(Re)generuj raport HTML dla zapisanej analizy."""
     from vra.analysis.diagnose import load_diagnoses
 
@@ -448,7 +468,25 @@ def report(analysis_id: str) -> None:
     if not (out / "events.json").exists():
         raise typer.BadParameter(f"Brak analizy z krzywą w {out}.")
     d = load_diagnoses(out, settings.model)
-    _finish(settings, out, d if d.entries else None)
+    _finish(settings, out, d if d.entries else None, open_report=open_report)
+
+
+@app.command("open")
+def open_cmd(
+    analysis_id: Annotated[str | None, typer.Argument(help="Bez ID: lista wszystkich raportów.")] = None,
+) -> None:
+    """Otwórz w przeglądarce listę raportów albo raport jednej analizy."""
+    from vra.report.index import build_index
+
+    settings = get_settings()
+    index = build_index(settings.data_dir)
+    if analysis_id is None:
+        _open_in_browser(index)
+        return
+    path = settings.analysis_dir(analysis_id) / "report.html"
+    if not path.exists():
+        raise typer.BadParameter(f"Nie ma raportu {path}. Wygeneruj go: vra report {analysis_id}")
+    _open_in_browser(path)
 
 
 @app.command()

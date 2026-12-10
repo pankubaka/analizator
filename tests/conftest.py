@@ -27,3 +27,10 @@ def base_decay(t: np.ndarray, start: float = 0.9, total_loss: float = 0.3) -> np
 
 def sigmoid_step(t: np.ndarray, at: float, size: float, width: float) -> np.ndarray:
     return size / (1 + np.exp(np.clip(-(t - at) / width, -50, 50)))
+
+
+@pytest.fixture(autouse=True)
+def _no_browser(monkeypatch):
+    """Never pop a browser window from tests."""
+    monkeypatch.setenv("VRA_OPEN_REPORTS", "0")
+    monkeypatch.setattr("webbrowser.open", lambda *a, **k: True)

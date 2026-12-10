@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from jinja2 import Environment, PackageLoader, select_autoescape
+from jinja2 import Environment, PackageLoader
 from pydantic import BaseModel
 
 from vra.analysis.context import Artefacts, build_context, mmss
@@ -94,7 +94,7 @@ def _fallback_note(result: dict | None, limit: int = 110) -> str:
 
 
 def _env() -> Environment:
-    env = Environment(loader=PackageLoader("vra.report", "templates"), autoescape=select_autoescape())
+    env = Environment(loader=PackageLoader("vra.report", "templates"), autoescape=True)
     env.filters["mmss"] = mmss
     env.filters["pct"] = lambda v: f"{v * 100:.0f}%"
     return env

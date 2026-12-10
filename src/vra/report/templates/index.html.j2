@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raporty retencji</title>
+<style>
+  :root { --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --card: #ffffff; --line: #e7e5e4; --accent: #2563eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0a09; --fg: #f5f5f4; --muted: #a8a29e; --card: #1c1917; --line: #292524; --accent: #60a5fa; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .muted { color: var(--muted); }
+  input { width: 100%; margin: 20px 0 8px; padding: 10px 12px; font: inherit; color: var(--fg);
+          background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  a.row { display: block; text-decoration: none; color: inherit; background: var(--card);
+          border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
+  a.row:hover { border-color: var(--accent); }
+  .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .top b { font-size: 17px; }
+  .stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .stats strong { color: var(--fg); }
+  .headline { margin: 8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Raporty retencji</h1>
+  <div class="muted">{{ rows|length }} analiz · najnowsze na górze · strona odświeża się po każdej analizie</div>
+  {% if rows %}
+  <input id="q" type="search" placeholder="Szukaj po tytule albo platformie…" autocomplete="off">
+  <div id="list">
+  {% for r in rows %}
+    <a class="row" href="{{ r.href }}" data-q="{{ (r.title ~ ' ' ~ r.platform ~ ' ' ~ r.format)|lower }}">
+      <div class="top"><b>{{ r.title }}</b><span class="muted">{{ r.created_at }}</span></div>
+      <div class="stats">
+        <span>{{ r.platform }} · {{ r.format }} · {{ r.duration|mmss }}</span>
+        {% if r.avg is not none %}<span>średnia retencja <strong>{{ r.avg|pct }}</strong></span>{% endif %}
+        {% if r.hook is not none %}<span>po 3 s <strong>{{ r.hook|pct }}</strong></span>{% endif %}
+        <span>spadki <strong>{{ r.drops }}</strong></span>
+      </div>
+      {% if r.headline %}<p class="headline">{{ r.headline }}</p>{% endif %}
+    </a>
+  {% endfor %}
+  </div>
+  {% else %}
+  <p>Nie ma jeszcze żadnych raportów.</p>
+  {% endif %}
+</main>
+<script>
+  const q = document.getElementById("q");
+  if (q) q.addEventListener("input", () => {
+    const v = q.value.trim().toLowerCase();
+    document.querySelectorAll("#list .row").forEach(a => {
+      a.style.display = !v || a.dataset.q.includes(v) ? "" : "none";
+    });
+  });
+</script>
+</body>
+</html>

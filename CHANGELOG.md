@@ -7,6 +7,8 @@
 - `--facebook <VIDEO_ID>`: krzywa rolki (`post_video_retention_graph`, zapasowo `total_video_retention_graph`) i metadane z Graph API przez httpx.
 - `--instagram <MEDIA_ID>`: metryki rolki (wyświetlenia, zasięg, zapisania, udostępnienia, średni i łączny czas oglądania).
 - Raport: metryki platformy w kluczowych liczbach, rozwijana sekcja z odczytaną krzywą nałożoną na screenshot i ostrzeżeniami kontroli.
+- Raport otwiera się sam w przeglądarce po analizie (`--no-open` albo `VRA_OPEN_REPORTS=0` wyłącza). `data/index.html` z listą wszystkich analiz (tytuł, platforma, średnia retencja, retencja po 3 s, jedno zdanie podsumowania, wyszukiwarka) odświeża się po każdej analizie; raport ma link powrotny. `vra open [ID]` otwiera listę albo raport.
+- Szablony HTML escapują treść (tytuły z API, odpowiedzi modelu).
 
 ## Etap 2 — YouTube + diagnoza + raport (MVP)
 
