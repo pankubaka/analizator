@@ -262,6 +262,8 @@ total_watch_time_s (w sekundach), skip_rate (współczynnik pominięć), complet
 w całości). Gdy aplikacja podaje wskaźnik na wyświetlenie zamiast liczby (np. „Współczynnik \
 udostępnień 2,1%”), użyj likes_rate, comments_rate, shares_rate, saves_rate, reposts_rate, \
 follows_rate albo engagement_rate.
+- Gdy widać i liczbę, i wskaźnik (np. „Udostępnienia 1 012” i „Współczynnik udostępnień 2,1%”), \
+podaj oba: shares i shares_rate. Reposty to reposts.
 - Skróty rozwiń (1,2 tys. → 1200, 3,4 mln → 3400000), procenty podaj jako ułamek (42% → 0.42).
 - vs_typical: „Wyższy” → higher, „Niższy” → lower, gdy aplikacja tak porównuje; inaczej null.
 - Pomiń liczby dotyczące innych okresów albo innych materiałów."""

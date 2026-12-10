@@ -170,6 +170,9 @@ def _compare_hits(rows: list[VideoRow]) -> list[HitComparison]:
         ("spadki na materiał", lambda r: float(r.drops), "num"),
         ("współczynnik pominięć", lambda r: r.stats.get("skip_rate"), "rate"),
         ("udostępnienia / wyśw.", lambda r: r.stats.get("shares_rate"), "rate"),
+        ("reposty / wyśw.", lambda r: r.stats.get("reposts_rate"), "rate"),
+        ("udostępnienia", lambda r: r.stats.get("shares"), "num"),
+        ("reposty", lambda r: r.stats.get("reposts"), "num"),
         ("polubienia / wyśw.", lambda r: r.stats.get("likes_rate"), "rate"),
         ("zapisania / wyśw.", lambda r: r.stats.get("saves_rate"), "rate"),
     ]

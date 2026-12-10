@@ -146,7 +146,7 @@
     <summary><b>Materiały</b><span class="muted">{{ s.videos|length }}</span></summary>
     <div class="body">
       <table>
-        <tr><th>Tytuł</th><th>styl</th><th>platforma</th><th>długość</th><th>śr. retencja</th><th>po 3 s</th><th>spadki</th><th>cięć / min</th><th>wyświetlenia</th><th>pominięcia</th><th>interakcje / wyśw.</th></tr>
+        <tr><th>Tytuł</th><th>styl</th><th>platforma</th><th>długość</th><th>śr. retencja</th><th>po 3 s</th><th>spadki</th><th>cięć / min</th><th>wyświetlenia</th><th>pominięcia</th><th>udostępnienia</th><th>reposty</th><th>interakcje / wyśw.</th></tr>
         {% for v in s.videos %}
         <tr><td><a href="{{ v.id }}/report.html">{{ v.title }}</a>{% if v.hit %} <span class="conf hit" title="{{ v.hit_reason }}">hit</span>{% endif %}</td><td>{{ styles.get(v.style, "—") if v.style else "—" }}</td><td>{{ v.platform }}</td>
           <td class="n">{{ v.duration_s|mmss }}</td>
@@ -156,6 +156,8 @@
           <td class="n">{% if v.cuts_per_min is not none %}{{ '%.1f'|format(v.cuts_per_min) }}{% else %}—{% endif %}</td>
           <td class="n">{{ stat(v.stats, "views") }}</td>
           <td class="n">{{ stat(v.stats, "skip_rate") }}</td>
+          <td class="n">{{ stat(v.stats, "shares") }}</td>
+          <td class="n">{{ stat(v.stats, "reposts") }}</td>
           <td class="n">{{ stat(v.stats, "engagement_rate") }}</td></tr>
         {% endfor %}
       </table>

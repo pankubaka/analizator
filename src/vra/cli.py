@@ -524,7 +524,7 @@ def _curve_from_image(
     return curve, video
 
 
-HOOKS_MAX_CHARS = 12_000
+HOOKS_MAX_CHARS = 40_000
 
 
 def _load_hooks(settings) -> str | None:

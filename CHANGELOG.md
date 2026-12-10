@@ -11,6 +11,8 @@
 - Statystyki materiału: wyświetlenia, zasięg, polubienia, komentarze, udostępnienia, zapisania, reposty, nowi obserwujący, współczynnik pominięć, obejrzane w całości, czas oglądania, plus wskaźniki na wyświetlenie i porównanie „wyżej/niżej niż zwykle” z Instagrama. Źródła: YouTube Data/Analytics API, screenshoty statystyk w folderze materiału (Claude sam rozpoznaje, który screenshot to wykres retencji, a który statystyki; cache w `screens.json`), `stats.txt` (`wyświetlenia: 12,3 tys.`, `hit: tak`), `--stats-image`, `--stats-file`.
 - Statystyki trafiają do diagnoz, raportu (pasek pod kluczowymi liczbami), listy raportów i wzorców: hit = `hit: tak` albo ≥ 1,5× mediana wyświetleń na platformie; sekcja „Co odróżnia hity od reszty” i reguły ważone hitami.
 - Styl materiału (`content_style` w podsumowaniu: gadająca głowa, gameplay, recenzja, scenka, inspiracyjna na muzyce z trendu, poradnik, unboxing): wzorce grupują po stylu, a reguły mają podany styl i nie przenoszą wzorców jednego stylu na inny. Stare podsumowania liczą się ponownie przy kolejnym `analyze`.
+- Miniaturki na liście raportów (`thumb.jpg`: oficjalna z YouTube'a albo klatka z ~1 s).
+- Baza hooków twórcy (`~/.vra/hooks.md`, `VRA_HOOKS_FILE`): diagnoza hooka daje 3 alternatywne otwarcia, najpierw dopasowane z bazy; zmiana bazy przelicza hook. Liczby udostępnień, repostów i zapisań na liście raportów i we wzorcach.
 - Plansza końcowa w plikach pobranych z Instagrama/TikToka: gdy plik jest wyraźnie dłuższy niż oś wykresu, analizator znajduje moment przyciemnienia (spadek jasności ≥ 30% w okolicy końca osi), analizuje tylko rolkę (`video_trimmed.mp4`) i zapisuje ostrzeżenie w raporcie.
 
 ## Etap 3 — Instagram (screenshot) + Facebook

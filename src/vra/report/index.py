@@ -20,7 +20,7 @@ def _read(path: Path) -> dict | None:
 def _key_stats(metrics: dict) -> list[str]:
     from vra.sources.stats import normalize, rows, with_rates
 
-    keep = ("views", "skip_rate", "shares_rate", "engagement_rate")
+    keep = ("views", "skip_rate", "shares", "reposts", "saves", "shares_rate", "reposts_rate")
     return [f"{r['label']} {r['value']}" for r in rows(with_rates(normalize(metrics))) if r["name"] in keep]
 
 
