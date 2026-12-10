@@ -8,6 +8,8 @@
 - TikTok: oficjalne API (Display / Business) nie udostępnia krzywej retencji, tylko progi (2 s, 6 s, 25/50/100%) i średni czas dla reklamodawców, więc krzywa idzie ze screenshota z aplikacji jak na Instagramie: `--curve-image tiktok.png --platform tiktok`.
 - Polskie nazwy tagów (`TAG_LABELS`) i odmiana liczebników w raportach.
 - Folder na materiał: `vra analyze "data/input/Tytuł"` sam bierze wideo, screenshot (albo CSV/JSON z krzywą), tytuł i ID z nazwy folderu.
+- Statystyki materiału: wyświetlenia, zasięg, polubienia, komentarze, udostępnienia, zapisania, reposty, nowi obserwujący, współczynnik pominięć, obejrzane w całości, czas oglądania, plus wskaźniki na wyświetlenie i porównanie „wyżej/niżej niż zwykle” z Instagrama. Źródła: YouTube Data/Analytics API, screenshoty statystyk w folderze materiału (Claude sam rozpoznaje, który screenshot to wykres retencji, a który statystyki; cache w `screens.json`), `stats.txt` (`wyświetlenia: 12,3 tys.`, `hit: tak`), `--stats-image`, `--stats-file`.
+- Statystyki trafiają do diagnoz, raportu (pasek pod kluczowymi liczbami), listy raportów i wzorców: hit = `hit: tak` albo ≥ 1,5× mediana wyświetleń na platformie; sekcja „Co odróżnia hity od reszty” i reguły ważone hitami.
 - Plansza końcowa w plikach pobranych z Instagrama/TikToka: gdy plik jest wyraźnie dłuższy niż oś wykresu, analizator znajduje moment przyciemnienia (spadek jasności ≥ 30% w okolicy końca osi), analizuje tylko rolkę (`video_trimmed.mp4`) i zapisuje ostrzeżenie w raporcie.
 
 ## Etap 3 — Instagram (screenshot) + Facebook

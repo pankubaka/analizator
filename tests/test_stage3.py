@@ -228,11 +228,12 @@ def test_scan_folder(tmp_path):
 
     d = tmp_path / "GTA VI"
     d.mkdir()
-    for name in ("clip.MP4", "IMG_1.HEIC", ".DS_Store", "notes.txt"):
+    for name in ("clip.MP4", "IMG_1.HEIC", "IMG_2.png", ".DS_Store", "notes.txt", "stats.txt"):
         (d / name).write_bytes(b"x")
     found = _scan_folder(d)
-    assert found["video"].name == "clip.MP4" and found["image"].name == "IMG_1.HEIC"
+    assert found["video"].name == "clip.MP4" and found["stats"].name == "stats.txt"
+    assert [p.name for p in found["images"]] == ["IMG_1.HEIC", "IMG_2.png"]
     assert "curve" not in found
-    (d / "IMG_2.png").write_bytes(b"x")
+    (d / "other.mov").write_bytes(b"x")
     with pytest.raises(typer.BadParameter, match="kilka plików"):
         _scan_folder(d)

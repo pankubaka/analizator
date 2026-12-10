@@ -6,12 +6,18 @@ from datetime import datetime
 from pathlib import Path
 
 from vra.analysis.prompts import TAG_LABELS
-from vra.patterns.aggregate import MIN_VIDEOS, PatternStats
+from vra.patterns.aggregate import MIN_VIDEOS, PatternStats, _fmt
 from vra.patterns.rules import RulesRecord
 from vra.report.render import _env
 
 CONF = {"low": "słaba pewność", "medium": "średnia pewność", "high": "wysoka pewność"}
 EDIT_NAMES = {"drop": "w oknach spadków", "hold": "w oknach trzymania", "video": "w całych materiałach"}
+
+
+def _stat(stats: dict[str, float], name: str) -> str:
+    from vra.sources.stats import format_value
+
+    return format_value(name, stats[name]) if name in stats else "—"
 
 
 def render_patterns(
@@ -39,6 +45,9 @@ def render_patterns(
             conf=CONF,
             edit_names=EDIT_NAMES,
             min_videos=MIN_VIDEOS,
+            hits=[v.title for v in stats.videos if v.hit],
+            fmt=_fmt,
+            stat=_stat,
             generated=datetime.now().strftime("%Y-%m-%d %H:%M"),
         )
     )

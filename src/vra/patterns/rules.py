@@ -42,6 +42,9 @@ stratę lub zysk widać. Nie wymyślaj wzorców, których dane nie pokazują.
 nie jest przyczyną.
 - Długie filmy i rolki mają inne hooki i inną skalę strat: nie mieszaj ich w jednej regule, \
 chyba że wzorzec wyraźnie widać w obu.
+- Jeśli są hity ([HIT]), szukaj przede wszystkim tego, co odróżnia je od reszty (hook, tempo, \
+pominięcia, udostępnienia). Retencja to nie wszystko: materiał z gorszą krzywą, ale z dużą \
+liczbą udostępnień, też uczy, co działa.
 - Naturalny odpływ i czynniki zewnętrzne to nie reguły do poprawy.
 - Pisz polskimi nazwami zjawisk, bez angielskich nazw tagów w nawiasach.
 - {sample_note}

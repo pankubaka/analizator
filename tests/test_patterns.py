@@ -159,3 +159,37 @@ def test_cli_patterns_empty(tmp_path, monkeypatch):
         assert r.exit_code == 1 and "Brak zapisanych analiz" in r.output
     finally:
         get_settings.cache_clear()
+
+
+def test_hits_by_views_and_flag(tmp_path):
+    from vra.patterns.aggregate import VideoRow, _compare_hits, _mark_hits
+
+    def row(vid, views=None, hit=False, skip=None):
+        stats = {}
+        if views:
+            stats["views"] = views
+        if hit:
+            stats["hit"] = 1.0
+        if skip is not None:
+            stats["skip_rate"] = skip
+            stats["skip_rate_vs_typical"] = -1.0
+        return VideoRow(
+            id=vid, title=vid, platform="instagram", profile=None, duration_s=10, average_retention=0.5,
+            retention_3s=0.7, hook_loss_pp=10, hook_tags=[], drops=1, cuts_per_min=5, stats=stats,
+        )  # fmt: skip
+
+    rows = [row("a", 1000, skip=0.4), row("b", 1200), row("c", 5000), row("d", hit=True), row("e")]
+    _mark_hits(rows)
+    assert [r.id for r in rows if r.hit] == ["c", "d"]
+    assert "mediana" in rows[2].hit_reason and rows[3].hit_reason == "oznaczony jako hit"
+    assert not rows[0].hit  # "better than usual" arrows alone do not make a hit
+    compare = {c.measure: c for c in _compare_hits(rows)}
+    assert compare["średnia retencja"].hits == 0.5 and compare["współczynnik pominięć"].others == 0.4
+
+
+def test_stats_file_hit_flag(tmp_path):
+    from vra.sources.stats import parse_stats_file
+
+    f = tmp_path / "stats.txt"
+    f.write_text("hit: tak\nwyświetlenia: 250 tys.\n")
+    assert parse_stats_file(f) == {"views": 250_000, "hit": 1.0}

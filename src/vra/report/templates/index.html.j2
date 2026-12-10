@@ -45,6 +45,7 @@
         {% if r.avg is not none %}<span>średnia retencja <strong>{{ r.avg|pct }}</strong></span>{% endif %}
         {% if r.hook is not none %}<span>po 3 s <strong>{{ r.hook|pct }}</strong></span>{% endif %}
         <span>spadki <strong>{{ r.drops }}</strong></span>
+        {% for x in r.stats %}<span>{{ x }}</span>{% endfor %}
       </div>
       {% if r.headline %}<p class="headline">{{ r.headline }}</p>{% endif %}
     </a>

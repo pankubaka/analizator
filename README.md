@@ -53,6 +53,17 @@ Najprościej: jeden folder na materiał w `data/input/`, w nim plik wideo i scre
 uv run vra analyze "data/input/GTA VI Zapomniales" --platform instagram
 ```
 
+W folderze mogą być też screenshoty statystyk (Instagram: „Statystyki rolek”, TikTok: analityka filmu, YouTube Studio: przegląd filmu). Analizator sam rozpozna, który screenshot to wykres retencji, a który statystyki. Zamiast screenshotów można dać `stats.txt`:
+
+```
+wyświetlenia: 48,2 tys.
+udostępnienia: 1 012
+współczynnik pominięć: 45,6%
+hit: tak
+```
+
+Dla YouTube'a statystyki pobierają się z API (po `vra auth youtube`). Hit to materiał oznaczony `hit: tak` albo z co najmniej 1,5× medianą wyświetleń na swojej platformie; raport wzorców porównuje hity z resztą.
+
 Plik pobrany z aplikacji zwykle ma doklejoną planszę końcową (logo, przyciemniony kadr); jeśli jest dłuższy niż wykres, analizator sam ją odcina.
 
 ```bash

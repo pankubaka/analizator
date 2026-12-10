@@ -47,3 +47,29 @@ def test_retention_report_to_seconds():
 def test_retention_report_empty():
     with pytest.raises(ValueError, match="krzywej"):
         parse_retention_report({"columnHeaders": [], "rows": []}, 10, "abc")
+
+
+def test_youtube_stats():
+    from vra.sources.youtube import parse_stats_report
+
+    resp = {
+        "items": [
+            {
+                "snippet": {"title": "T", "publishedAt": "2026-01-01T00:00:00Z"},
+                "contentDetails": {"duration": "PT1M"},
+                "statistics": {
+                    "viewCount": "1200",
+                    "likeCount": "80",
+                    "commentCount": "5",
+                    "favoriteCount": "0",
+                },
+            }
+        ]
+    }
+    assert parse_video_resource(resp, "abc").stats == {"views": 1200, "likes": 80, "comments": 5}
+    report = {
+        "columnHeaders": [{"name": "views"}, {"name": "shares"}, {"name": "estimatedMinutesWatched"}],
+        "rows": [[1200, 14, 30]],
+    }
+    assert parse_stats_report(report) == {"views": 1200, "shares": 14, "total_watch_time_s": 1800}
+    assert parse_stats_report({"rows": []}) == {}

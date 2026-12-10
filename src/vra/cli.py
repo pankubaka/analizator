@@ -75,27 +75,89 @@ IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"}
 CURVE_SUFFIXES = {".csv", ".json"}
 
 
-def _scan_folder(folder: Path) -> dict[str, Path]:
-    """One video, one retention screenshot and/or one curve file from a material's folder."""
+STATS_NAMES = {"stats.txt", "statystyki.txt", "stats.yaml", "stats.yml"}
+
+
+def _scan_folder(folder: Path) -> dict:
+    """A material's folder: one video, screenshots (chart and/or stats), a curve file, stats.txt."""
     if not folder.is_dir():
         raise typer.BadParameter(f"{folder} nie jest folderem.")
-    groups: dict[str, list[Path]] = {"video": [], "image": [], "curve": []}
+    groups: dict[str, list[Path]] = {"video": [], "images": [], "curve": [], "stats": []}
     for p in sorted(folder.iterdir()):
         if p.name.startswith("."):
             continue
         ext = p.suffix.lower()
-        key = "video" if ext in VIDEO_SUFFIXES else "image" if ext in IMAGE_SUFFIXES else None
-        key = key or ("curve" if ext in CURVE_SUFFIXES else None)
-        if key:
-            groups[key].append(p)
-    found: dict[str, Path] = {}
-    for key, files in groups.items():
+        if p.name.lower() in STATS_NAMES:
+            groups["stats"].append(p)
+        elif ext in VIDEO_SUFFIXES:
+            groups["video"].append(p)
+        elif ext in IMAGE_SUFFIXES:
+            groups["images"].append(p)
+        elif ext in CURVE_SUFFIXES:
+            groups["curve"].append(p)
+    found: dict = {}
+    for key in ("video", "curve", "stats"):
+        files = groups[key]
         if len(files) > 1:
             names = ", ".join(f.name for f in files)
             raise typer.BadParameter(f"W {folder.name} jest kilka plików typu {key} ({names}); zostaw jeden.")
         if files:
             found[key] = files[0]
+    if groups["images"]:
+        found["images"] = groups["images"]
     return found
+
+
+def _read_screens(settings, images: list[Path], out: Path, *, force: bool) -> tuple[Path | None, dict]:
+    """Classify screenshots (retention chart vs stats) and read their numbers; cached per image."""
+    import json
+
+    from vra.analysis import llm
+    from vra.sources import stats as st
+    from vra.sources.curve_from_image import HEIF_SUFFIXES, convert_heif
+
+    cache_path = out / "screens.json"
+    cache = {} if force or not cache_path.exists() else json.loads(cache_path.read_text(encoding="utf-8"))
+    client = None
+    chart: Path | None = None
+    metrics: dict[str, float] = {}
+    for image in images:
+        sha = st.image_sha(image)
+        entry = cache.get(sha)
+        if entry is None:
+            if client is None:
+                made = _llm_client(settings)
+                if made is None:
+                    typer.secho("Bez modelu nie odczytam screenshotów.", fg=typer.colors.YELLOW, err=True)
+                    break
+                client = made[0]
+            src = image
+            if image.suffix.lower() in HEIF_SUFFIXES:
+                (out / "screens").mkdir(parents=True, exist_ok=True)
+                src = out / "screens" / f"{sha}.png"
+                if not src.exists():
+                    convert_heif(image, src)
+            typer.echo(f"Odczyt screenshota {image.name}…")
+            try:
+                reading, _ = st.read_screen(client, src, model=settings.model)
+            except llm.LLMError as e:
+                typer.secho(str(e), fg=typer.colors.YELLOW, err=True)
+                continue
+            entry = {"file": image.name, "reading": reading.model_dump(mode="json")}
+            cache[sha] = entry
+        reading = st.ScreenReading.model_validate(entry["reading"])
+        kinds = {"retention_chart": "wykres retencji", "stats": "statystyki", "both": "wykres + statystyki"}
+        typer.echo(f"  ✓ {image.name}: {kinds.get(reading.kind, 'inne')}, {len(reading.stats)} liczb")
+        if chart is None and reading.kind in ("retention_chart", "both"):
+            chart = image
+        for k, v in st.screen_stats(reading).items():
+            metrics.setdefault(k, v)
+    if cache:
+        out.mkdir(parents=True, exist_ok=True)
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+    if chart is None and len(images) == 1:
+        chart = images[0]
+    return chart, metrics
 
 
 @app.command()
@@ -123,6 +185,15 @@ def analyze(
     curve_image: Annotated[
         Path | None,
         typer.Option("--curve-image", help="Screenshot wykresu retencji (Instagram, TikTok; PNG/JPG/HEIC)."),
+    ] = None,
+    stats_image: Annotated[
+        list[Path] | None,
+        typer.Option(
+            "--stats-image", help="Screenshot statystyk (wyświetlenia, pominięcia…); można powtarzać."
+        ),
+    ] = None,
+    stats_file: Annotated[
+        Path | None, typer.Option("--stats-file", help="Plik stats.txt: `wyświetlenia: 12,3 tys.` w liniach.")
     ] = None,
     instagram: Annotated[
         str | None, typer.Option("--instagram", help="ID rolki na Instagramie (metryki z Graph API).")
@@ -164,16 +235,19 @@ def analyze(
     """Analizuj materiał: krzywa + indeks mediów + zdarzenia + diagnoza AI + raport HTML."""
     from vra.pipeline import slugify
 
+    images = list(stats_image or [])
     if folder is not None:
         found = _scan_folder(folder)
         file = file or found.get("video")
-        curve_image = curve_image or found.get("image")
         curve_file = curve_file or found.get("curve")
+        stats_file = stats_file or found.get("stats")
+        images += [p for p in found.get("images", []) if p not in images and p != curve_image]
         title = title or folder.name
         analysis_id = analysis_id or slugify(folder.name)
-        parts = [f"{k}: {v.name}" for k, v in found.items()]
+        parts = [f"{k}: {v.name}" for k, v in found.items() if k != "images"]
+        parts += [f"screenshot: {p.name}" for p in found.get("images", [])]
         typer.echo(f"Folder „{folder.name}” → " + (", ".join(parts) or "nic nie znaleziono"))
-    if file is None and not any((curve_file, youtube, facebook, curve_image)):
+    if file is None and not any((curve_file, youtube, facebook, curve_image, images)):
         raise typer.BadParameter("Podaj --file, --curve-file, --curve-image, --youtube i/lub --facebook.")
 
     from vra.pipeline import STEPS, run_offline
@@ -187,6 +261,7 @@ def analyze(
 
     curve = None
     published_at = None
+    metrics: dict[str, float] = {}
     if youtube:
         from vra.sources import youtube as yt
 
@@ -196,6 +271,11 @@ def analyze(
             meta = yt.fetch_metadata(creds, youtube)
             title = title or meta.title
             published_at = meta.published_at
+            metrics.update(meta.stats)
+            try:
+                metrics.update(yt.fetch_stats(creds, meta))
+            except Exception as e:  # stats are a bonus; never block the analysis
+                typer.secho(f"YouTube: bez statystyk z Analytics ({e}).", fg=typer.colors.YELLOW, err=True)
             if curve_file is None:
                 curve = yt.fetch_curve(creds, meta)
                 typer.echo(f"YouTube: „{meta.title}”, krzywa {len(curve.t)} punktów")
@@ -208,7 +288,6 @@ def analyze(
             typer.secho(str(e), fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from e
 
-    metrics: dict[str, float] = {}
     external_id = youtube
     if facebook:
         from vra.sources import facebook as fb
@@ -239,14 +318,37 @@ def analyze(
             typer.echo("Instagram: " + ", ".join(f"{k}={v:g}" for k, v in metrics.items()))
         except MetaAPIError as e:
             typer.secho(f"Instagram: {e} Pomijam metryki.", fg=typer.colors.YELLOW, err=True)
-    if curve_image and analysis_id is None:
-        analysis_id = slugify((file or curve_image).stem)
+    from vra.sources import stats as st
+
+    if (curve_image or images) and analysis_id is None:
+        analysis_id = slugify((file or curve_image or images[0]).stem)
+    metrics = st.normalize(metrics)
+    if images:
+        chart, screen_metrics = _read_screens(
+            settings, images, settings.analysis_dir(analysis_id), force=force
+        )
+        if curve_image is None and curve_file is None and curve is None:
+            curve_image = chart
+        for k, v in screen_metrics.items():
+            metrics.setdefault(k, v)
+    if stats_file is not None:
+        metrics.update(st.parse_stats_file(stats_file))
+    metrics = st.with_rates(metrics)
+    if metrics:
+        typer.echo(
+            "Statystyki: "
+            + ", ".join(
+                f"{st.label(k)} {st.format_value(k, v)}"
+                for k, v in metrics.items()
+                if not k.endswith(st.VS_SUFFIX)
+            )
+        )
     if curve_image:
         from vra.sources.curve_from_image import parse_watch_time
 
         if platform == Platform.other:
             platform = Platform.instagram
-        reported = parse_watch_time(avg_watch_time) or metrics.get("ig_reels_avg_watch_time_s")
+        reported = parse_watch_time(avg_watch_time) or metrics.get("avg_watch_time_s")
         if reported:
             metrics["avg_watch_time_s"] = reported
         curve, file = _curve_from_image(

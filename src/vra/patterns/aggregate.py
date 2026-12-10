@@ -29,6 +29,9 @@ class VideoRow(BaseModel):
     hook_tags: list[str]
     drops: int
     cuts_per_min: float | None
+    stats: dict[str, float] = {}  # canonical stats + rates + *_vs_typical
+    hit: bool = False
+    hit_reason: str | None = None
 
 
 class TagStat(BaseModel):
@@ -63,7 +66,15 @@ class GroupStat(BaseModel):
     hook_loss_pp: float | None
 
 
+class HitComparison(BaseModel):
+    measure: str
+    hits: float | None
+    others: float | None
+    kind: str  # pct | pp | rate | num
+
+
 class PatternStats(BaseModel):
+    hit_compare: list[HitComparison] = []
     videos: list[VideoRow]
     tags: list[TagStat]
     hook_tags: list[HookTagStat]
@@ -95,6 +106,70 @@ def _cut_rate(cuts: list[float], start: float, end: float) -> float | None:
     if span <= 0:
         return None
     return sum(1 for c in cuts if start <= c < end) / span * 60
+
+
+HIT_VIEWS_RATIO = 1.5  # views >= 1.5 x the platform median
+
+
+def _video_stats(m: dict[str, float]) -> dict[str, float]:
+    from vra.sources.stats import VS_SUFFIX, normalize, with_rates
+
+    base = {k: v for k, v in m.items() if k not in ("average_retention", "hook_loss_pp")}
+    base = {k: v for k, v in base.items() if not k.startswith("retention_")}
+    out = with_rates(normalize(base))
+    out.update({k: v for k, v in m.items() if k.endswith(VS_SUFFIX)})
+    if m.get("hit"):
+        out["hit"] = 1.0
+    return out
+
+
+def _mark_hits(rows: list[VideoRow]) -> None:
+    """A hit: declared by the creator (`hit: tak` in stats.txt) or ≥1.5x the platform's median views.
+
+    The platform's "higher/lower than usual" arrows are passed to the model as context only: they
+    compare engagement per view, not reach, so a small reel can look "better than usual" everywhere.
+    """
+    from statistics import median
+
+    by_platform: dict[str, list[VideoRow]] = defaultdict(list)
+    for r in rows:
+        if r.stats.get("views"):
+            by_platform[r.platform].append(r)
+    for r in rows:
+        if r.stats.get("hit"):
+            r.hit, r.hit_reason = True, "oznaczony jako hit"
+            continue
+        peers = by_platform.get(r.platform, [])
+        if len(peers) >= 3 and r.stats.get("views"):
+            med = median(p.stats["views"] for p in peers)
+            if med and r.stats["views"] >= HIT_VIEWS_RATIO * med:
+                r.hit = True
+                r.hit_reason = f"{r.stats['views'] / med:.1f}× mediana wyświetleń na {r.platform}"
+                continue
+
+
+def _compare_hits(rows: list[VideoRow]) -> list[HitComparison]:
+    hits = [r for r in rows if r.hit]
+    others = [r for r in rows if not r.hit]
+    if not hits or not others:
+        return []
+    measures = [
+        ("średnia retencja", lambda r: r.average_retention, "pct"),
+        ("retencja po 3 s", lambda r: r.retention_3s, "pct"),
+        ("strata w hooku", lambda r: r.hook_loss_pp, "pp"),
+        ("cięcia na minutę", lambda r: r.cuts_per_min, "num"),
+        ("spadki na materiał", lambda r: float(r.drops), "num"),
+        ("współczynnik pominięć", lambda r: r.stats.get("skip_rate"), "rate"),
+        ("udostępnienia / wyśw.", lambda r: r.stats.get("shares_rate"), "rate"),
+        ("polubienia / wyśw.", lambda r: r.stats.get("likes_rate"), "rate"),
+        ("zapisania / wyśw.", lambda r: r.stats.get("saves_rate"), "rate"),
+    ]
+    out = []
+    for name, get, kind in measures:
+        h, o = _avg(get(r) for r in hits), _avg(get(r) for r in others)
+        if h is not None or o is not None:
+            out.append(HitComparison(measure=name, hits=h, others=o, kind=kind))
+    return out
 
 
 def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
@@ -141,8 +216,10 @@ def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
                 hook_tags=sorted(tags.get(f"{vid}:hook", set())),
                 drops=sum(1 for e in evs if e[2] in LOSING),
                 cuts_per_min=round(video_rate, 2) if video_rate is not None else None,
+                stats=_video_stats(m),
             )
         )
+    _mark_hits(rows)
 
     drops = [e for e in events if e[2] in LOSING]
     holds = [e for e in events if e[2] in HOLDING]
@@ -203,6 +280,7 @@ def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
             )
 
     return PatternStats(
+        hit_compare=_compare_hits(rows),
         videos=rows,
         tags=tag_stats,
         hook_tags=hook_stats,
@@ -229,13 +307,24 @@ def stats_text(stats: PatternStats, top: int = 15) -> str:
         "Materiały (platforma, długość, średnia retencja, retencja po 3 s, strata w hooku, "
         "cięcia/min, tagi hooka):",
     ]
+    from vra.sources.stats import describe
+
     for v in stats.videos:
         lines.append(
-            f"- {v.title} [{v.platform}, {v.duration_s:.0f} s]: {pct(v.average_retention)}, "
-            f"{pct(v.retention_3s)}, hook -{v.hook_loss_pp or 0:.1f} pp, "
+            f"- {'[HIT] ' if v.hit else ''}{v.title} [{v.platform}, {v.duration_s:.0f} s]: "
+            f"{pct(v.average_retention)}, {pct(v.retention_3s)}, hook -{v.hook_loss_pp or 0:.1f} pp, "
             f"{'—' if v.cuts_per_min is None else f'{v.cuts_per_min:.1f}'} cięć/min, "
             f"hook: {', '.join(TAG_LABELS.get(x, x) for x in v.hook_tags) or '—'}"
         )
+        if v.stats:
+            lines.append(f"  statystyki: {describe(v.stats) or '—'}")
+        if v.hit_reason:
+            lines.append(f"  hit, bo: {v.hit_reason}")
+    if stats.hit_compare:
+        n_hits = sum(1 for v in stats.videos if v.hit)
+        lines += ["", f"Hity ({n_hits}) vs reszta ({len(stats.videos) - n_hits}), średnio:"]
+        for c in stats.hit_compare:
+            lines.append(f"- {c.measure}: {_fmt(c.hits, c.kind)} vs {_fmt(c.others, c.kind)}")
     lines += ["", "Tagi (w spadkach / w momentach trzymania / w hookach; średnia strata w spadkach):"]
     for t in stats.tags[:top]:
         loss = "—" if t.avg_drop_loss_pp is None else f"-{t.avg_drop_loss_pp:.1f} pp"
@@ -262,3 +351,15 @@ def stats_text(stats: PatternStats, top: int = 15) -> str:
                 f"-{g.hook_loss_pp or 0:.1f} pp"
             )
     return "\n".join(lines)
+
+
+def _fmt(value: float | None, kind: str) -> str:
+    if value is None:
+        return "—"
+    if kind == "pct":
+        return f"{value * 100:.0f}%"
+    if kind == "rate":
+        return f"{value * 100:.1f}%"
+    if kind == "pp":
+        return f"-{value:.1f} pp"
+    return f"{value:.1f}"

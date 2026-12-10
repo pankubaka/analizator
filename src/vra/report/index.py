@@ -17,6 +17,13 @@ def _read(path: Path) -> dict | None:
         return None
 
 
+def _key_stats(metrics: dict) -> list[str]:
+    from vra.sources.stats import normalize, rows, with_rates
+
+    keep = ("views", "skip_rate", "shares_rate", "engagement_rate")
+    return [f"{r['label']} {r['value']}" for r in rows(with_rates(normalize(metrics))) if r["name"] in keep]
+
+
 def collect(data_dir: Path) -> list[dict]:
     rows = []
     for manifest_path in sorted(data_dir.glob("*/analysis.json")):
@@ -41,6 +48,7 @@ def collect(data_dir: Path) -> list[dict]:
                 "hook": checkpoints.get("3s"),
                 "drops": sum(1 for e in events.get("events", []) if e.get("kind") == "drop"),
                 "headline": summary.get("headline"),
+                "stats": _key_stats(m.get("metrics") or {}),
                 "href": f"{out.name}/report.html",
             }
         )

@@ -158,6 +158,9 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
             "notes": rec.reading.notes,
         }
     metrics = manifest.get("metrics") or {}
+    from vra.sources.stats import normalize, rows, with_rates
+
+    stats_rows = rows(with_rates({**normalize(metrics), **{k: v for k, v in metrics.items() if "_vs_" in k}}))
     html = (
         _env()
         .get_template("report.html.j2")
@@ -174,6 +177,7 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
             avg_watch_s=avg_watch_s,
             curve_img=curve_img,
             metrics=metrics,
+            stats_rows=stats_rows,
             confidence=CONFIDENCE_LABELS,
         )
     )
