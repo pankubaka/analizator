@@ -10,7 +10,7 @@ from statistics import mean
 
 from pydantic import BaseModel
 
-from vra.analysis.prompts import TAG_LABELS
+from vra.analysis.prompts import STYLES, TAG_LABELS
 
 LOSING = ("drop",)  # events where viewers leave
 HOLDING = ("spike", "plateau")  # events where viewers stay or come back
@@ -32,6 +32,7 @@ class VideoRow(BaseModel):
     stats: dict[str, float] = {}  # canonical stats + rates + *_vs_typical
     hit: bool = False
     hit_reason: str | None = None
+    style: str | None = None  # SummaryDiagnosis.content_style
 
 
 class TagStat(BaseModel):
@@ -98,6 +99,14 @@ def _scenes(data_dir: Path, video_id: str) -> list[float] | None:
     try:
         return [float(c) for c in json.loads(path.read_text(encoding="utf-8"))["cuts"]]
     except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _style_override(data_dir: Path, video_id: str) -> str | None:
+    path = data_dir / video_id / "style.txt"
+    try:
+        return path.read_text(encoding="utf-8").strip() or None
+    except OSError:
         return None
 
 
@@ -181,6 +190,14 @@ def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
     for vid, name, value in conn.execute("SELECT video_id, name, value FROM metrics"):
         metrics[vid][name] = value
     events = conn.execute("SELECT id, video_id, kind, t_start, t_end, loss_pp FROM events").fetchall()
+    styles: dict[str, str] = {}
+    for event_id, raw in conn.execute("SELECT event_id, json FROM diagnoses WHERE event_id LIKE '%:summary'"):
+        try:
+            style = json.loads(raw).get("content_style")
+        except ValueError:
+            style = None
+        if style:
+            styles[event_id.rsplit(":", 1)[0]] = style
     tags: dict[str, set[str]] = defaultdict(set)
     for event_id, tag in conn.execute("SELECT event_id, tag FROM tags"):
         tags[event_id].add(tag)
@@ -217,6 +234,7 @@ def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
                 drops=sum(1 for e in evs if e[2] in LOSING),
                 cuts_per_min=round(video_rate, 2) if video_rate is not None else None,
                 stats=_video_stats(m),
+                style=_style_override(data_dir, vid) or styles.get(vid),
             )
         )
     _mark_hits(rows)
@@ -262,7 +280,7 @@ def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
     editing = [EditingStat(kind=k, windows=len(v), cuts_per_min=_avg(v)) for k, v in edit_windows.items()]
 
     groups: list[GroupStat] = []
-    for label, key in (("platforma", "platform"), ("profil", "profile")):
+    for label, key in (("platforma", "platform"), ("styl", "style"), ("profil", "profile")):
         buckets: dict[str, list[VideoRow]] = defaultdict(list)
         for r in rows:
             value = getattr(r, key)
@@ -271,7 +289,7 @@ def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
         for value, rs in sorted(buckets.items()):
             groups.append(
                 GroupStat(
-                    group=f"{label}: {value}",
+                    group=f"{label}: {STYLES.get(value, value) if key == 'style' else value}",
                     videos=len(rs),
                     average_retention=_avg(r.average_retention for r in rs),
                     retention_3s=_avg(r.retention_3s for r in rs),
@@ -311,7 +329,8 @@ def stats_text(stats: PatternStats, top: int = 15) -> str:
 
     for v in stats.videos:
         lines.append(
-            f"- {'[HIT] ' if v.hit else ''}{v.title} [{v.platform}, {v.duration_s:.0f} s]: "
+            f"- {'[HIT] ' if v.hit else ''}{v.title} [{v.platform}, "
+            f"styl: {STYLES.get(v.style or '', v.style or '—')}, {v.duration_s:.0f} s]: "
             f"{pct(v.average_retention)}, {pct(v.retention_3s)}, hook -{v.hook_loss_pp or 0:.1f} pp, "
             f"{'—' if v.cuts_per_min is None else f'{v.cuts_per_min:.1f}'} cięć/min, "
             f"hook: {', '.join(TAG_LABELS.get(x, x) for x in v.hook_tags) or '—'}"

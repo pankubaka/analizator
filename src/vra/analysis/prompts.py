@@ -112,7 +112,47 @@ class EventNote(BaseModel):
     note: str = Field(description="Jedno zdanie, maksymalnie 12 słów: co tu się dzieje i dlaczego.")
 
 
+STYLES: dict[str, str] = {
+    "talking_head": "gadająca głowa / komentarz do kamery",
+    "gameplay": "gameplay z komentarzem",
+    "review": "recenzja / opinia",
+    "skit": "scenka / żart",
+    "inspirational": "inspiracyjna na muzyce z trendu",
+    "tutorial": "poradnik",
+    "unboxing": "unboxing / pokaz sprzętu",
+    "other": "inny",
+}
+Style = Literal[tuple(STYLES)]  # type: ignore[valid-type]
+STYLE_WORDS = {
+    "gadajaca": "talking_head", "glowa": "talking_head", "talking": "talking_head",
+    "gameplay": "gameplay", "recenzja": "review", "opinia": "review", "review": "review",
+    "scenka": "skit", "zart": "skit", "skit": "skit", "humor": "skit",
+    "inspiracyjna": "inspirational", "inspiracja": "inspirational", "inspirational": "inspirational",
+    "trend": "inspirational", "muzyka": "inspirational",
+    "poradnik": "tutorial", "tutorial": "tutorial", "unboxing": "unboxing", "sprzet": "unboxing",
+    "inny": "other", "other": "other",
+}  # fmt: skip
+
+
+def parse_style(text: str) -> str | None:
+    """'inspiracyjna na muzyce z trendu' -> 'inspirational'; exact keys pass through."""
+    import unicodedata
+
+    raw = text.strip().lower().replace("ł", "l")
+    raw = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode()
+    if raw in STYLES:
+        return raw
+    for word in raw.replace("/", " ").replace(",", " ").split():
+        if word in STYLE_WORDS:
+            return STYLE_WORDS[word]
+    return None
+
+
 class SummaryDiagnosis(BaseModel):
+    content_style: Style = Field(
+        description="Styl materiału: na czym opiera się jego oglądanie (mowa do kamery, gameplay, "
+        "scenka, montaż na muzyce z trendu z tekstem na ekranie itd.)."
+    )
     headline: str = Field(description="Najważniejszy wniosek o filmie, jedno zdanie, maksymalnie 20 słów.")
     tldr: list[str] = Field(description="Trzy kluczowe wnioski, każdy maksymalnie 15 słów.")
     quick_fixes: list[QuickFix] = Field(description="Trzy najważniejsze poprawki, od największego zysku.")
@@ -174,5 +214,7 @@ wyliczania dowodów. Trzymaj się limitów słów.
 
 Warstwa pełna (po rozwinięciu): key_findings z dowodami oraz priority_fixes, najpierw te, \
 które dadzą najwięcej retencji.
+
+content_style: wybierz styl, który najlepiej opisuje materiał jako całość.
 
 Nie wymyślaj nowych faktów, opieraj się na diagnozach."""

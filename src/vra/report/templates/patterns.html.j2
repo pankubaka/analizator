@@ -146,9 +146,9 @@
     <summary><b>Materiały</b><span class="muted">{{ s.videos|length }}</span></summary>
     <div class="body">
       <table>
-        <tr><th>Tytuł</th><th>platforma</th><th>długość</th><th>śr. retencja</th><th>po 3 s</th><th>spadki</th><th>cięć / min</th><th>wyświetlenia</th><th>pominięcia</th><th>interakcje / wyśw.</th></tr>
+        <tr><th>Tytuł</th><th>styl</th><th>platforma</th><th>długość</th><th>śr. retencja</th><th>po 3 s</th><th>spadki</th><th>cięć / min</th><th>wyświetlenia</th><th>pominięcia</th><th>interakcje / wyśw.</th></tr>
         {% for v in s.videos %}
-        <tr><td><a href="{{ v.id }}/report.html">{{ v.title }}</a>{% if v.hit %} <span class="conf hit" title="{{ v.hit_reason }}">hit</span>{% endif %}</td><td>{{ v.platform }}</td>
+        <tr><td><a href="{{ v.id }}/report.html">{{ v.title }}</a>{% if v.hit %} <span class="conf hit" title="{{ v.hit_reason }}">hit</span>{% endif %}</td><td>{{ styles.get(v.style, "—") if v.style else "—" }}</td><td>{{ v.platform }}</td>
           <td class="n">{{ v.duration_s|mmss }}</td>
           <td class="n">{% if v.average_retention is not none %}{{ v.average_retention|pct }}{% else %}—{% endif %}</td>
           <td class="n">{% if v.retention_3s is not none %}{{ v.retention_3s|pct }}{% else %}—{% endif %}</td>

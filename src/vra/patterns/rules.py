@@ -40,6 +40,9 @@ stratę lub zysk widać. Nie wymyślaj wzorców, których dane nie pokazują.
 - Wzorzec z jednego materiału to anegdota: daj mu confidence low albo go pomiń.
 - Porównuj spadki z momentami trzymania: tag częsty w spadkach, ale równie częsty w trzymaniu, \
 nie jest przyczyną.
+- Materiały mają różne style (np. gadająca głowa, gameplay, inspiracyjna rolka na muzyce z \
+trendu). Nie przenoś wzorców jednego stylu na inny: w applies_to podaj styl, a regułę dla \
+wszystkich stylów dawaj tylko wtedy, gdy wzorzec widać w kilku stylach.
 - Długie filmy i rolki mają inne hooki i inną skalę strat: nie mieszaj ich w jednej regule, \
 chyba że wzorzec wyraźnie widać w obu.
 - Jeśli są hity ([HIT]), szukaj przede wszystkim tego, co odróżnia je od reszty (hook, tempo, \

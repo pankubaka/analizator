@@ -195,6 +195,12 @@ def analyze(
     stats_file: Annotated[
         Path | None, typer.Option("--stats-file", help="Plik stats.txt: `wyświetlenia: 12,3 tys.` w liniach.")
     ] = None,
+    style: Annotated[
+        str | None,
+        typer.Option(
+            "--style", help="Styl materiału, np. inspiracyjna, scenka, gameplay (zamiast oceny AI)."
+        ),
+    ] = None,
     instagram: Annotated[
         str | None, typer.Option("--instagram", help="ID rolki na Instagramie (metryki z Graph API).")
     ] = None,
@@ -333,6 +339,7 @@ def analyze(
             metrics.setdefault(k, v)
     if stats_file is not None:
         metrics.update(st.parse_stats_file(stats_file))
+        style = style or st.read_style(stats_file)
     metrics = st.with_rates(metrics)
     if metrics:
         typer.echo(
@@ -360,6 +367,17 @@ def analyze(
             reported_avg_s=reported,
             force=force,
         )
+
+    if style:
+        from vra.analysis.prompts import STYLES, parse_style
+
+        key = parse_style(style)
+        if key is None:
+            raise typer.BadParameter(f"Nieznany styl „{style}”. Możliwe: {', '.join(STYLES.values())}.")
+        sid = analysis_id or external_id or slugify((file or curve_file).stem)
+        settings.analysis_dir(sid).mkdir(parents=True, exist_ok=True)
+        (settings.analysis_dir(sid) / "style.txt").write_text(key + "\n", encoding="utf-8")
+        typer.echo(f"Styl: {STYLES[key]}")
 
     result = run_offline(
         settings,

@@ -116,3 +116,15 @@ def test_read_screens_picks_chart_and_caches(tmp_path, monkeypatch):
     assert {v["file"] for v in cached.values()} == {"a_stats.png", "b_chart.png"}
     chart, _ = cli._read_screens(settings, imgs, out, force=False)
     assert chart.name == "b_chart.png" and fake.calls == 2  # second run from cache
+
+
+def test_style_parsing(tmp_path):
+    from vra.analysis.prompts import parse_style
+
+    assert parse_style("inspiracyjna na muzyce z trendu") == "inspirational"
+    assert parse_style("Scenka") == "skit" and parse_style("gadająca głowa") == "talking_head"
+    assert parse_style("xyz") is None
+    f = tmp_path / "stats.txt"
+    f.write_text("wyświetlenia: 10 tys.\nstyl: inspiracyjna\n")
+    assert st.read_style(f) == "inspirational"
+    assert st.parse_stats_file(f) == {"views": 10_000}

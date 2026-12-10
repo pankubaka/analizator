@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
-from vra.analysis.prompts import TAG_LABELS
+from vra.analysis.prompts import STYLES, TAG_LABELS
 from vra.patterns.aggregate import MIN_VIDEOS, PatternStats, _fmt
 from vra.patterns.rules import RulesRecord
 from vra.report.render import _env
@@ -48,6 +48,7 @@ def render_patterns(
             hits=[v.title for v in stats.videos if v.hit],
             fmt=_fmt,
             stat=_stat,
+            styles=STYLES,
             generated=datetime.now().strftime("%Y-%m-%d %H:%M"),
         )
     )

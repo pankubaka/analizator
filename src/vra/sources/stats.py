@@ -183,6 +183,17 @@ def with_rates(stats: dict[str, float]) -> dict[str, float]:
     return out
 
 
+def read_style(path: Path) -> str | None:
+    """`styl: inspiracyjna` line of a stats.txt -> canonical style, if any."""
+    from vra.analysis.prompts import parse_style
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\s*(styl|style|format)\s*[:=]\s*(.+)$", line.split("#", 1)[0], re.IGNORECASE)
+        if m:
+            return parse_style(m.group(2))
+    return None
+
+
 def parse_stats_file(path: Path) -> dict[str, float]:
     """`klucz: wartość` per line (also `=`), e.g. `wyświetlenia: 12,3 tys.`; # comments allowed."""
     values: dict[str, str] = {}

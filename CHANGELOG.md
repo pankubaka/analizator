@@ -10,6 +10,7 @@
 - Folder na materiał: `vra analyze "data/input/Tytuł"` sam bierze wideo, screenshot (albo CSV/JSON z krzywą), tytuł i ID z nazwy folderu.
 - Statystyki materiału: wyświetlenia, zasięg, polubienia, komentarze, udostępnienia, zapisania, reposty, nowi obserwujący, współczynnik pominięć, obejrzane w całości, czas oglądania, plus wskaźniki na wyświetlenie i porównanie „wyżej/niżej niż zwykle” z Instagrama. Źródła: YouTube Data/Analytics API, screenshoty statystyk w folderze materiału (Claude sam rozpoznaje, który screenshot to wykres retencji, a który statystyki; cache w `screens.json`), `stats.txt` (`wyświetlenia: 12,3 tys.`, `hit: tak`), `--stats-image`, `--stats-file`.
 - Statystyki trafiają do diagnoz, raportu (pasek pod kluczowymi liczbami), listy raportów i wzorców: hit = `hit: tak` albo ≥ 1,5× mediana wyświetleń na platformie; sekcja „Co odróżnia hity od reszty” i reguły ważone hitami.
+- Styl materiału (`content_style` w podsumowaniu: gadająca głowa, gameplay, recenzja, scenka, inspiracyjna na muzyce z trendu, poradnik, unboxing): wzorce grupują po stylu, a reguły mają podany styl i nie przenoszą wzorców jednego stylu na inny. Stare podsumowania liczą się ponownie przy kolejnym `analyze`.
 - Plansza końcowa w plikach pobranych z Instagrama/TikToka: gdy plik jest wyraźnie dłuższy niż oś wykresu, analizator znajduje moment przyciemnienia (spadek jasności ≥ 30% w okolicy końca osi), analizuje tylko rolkę (`video_trimmed.mp4`) i zapisuje ostrzeżenie w raporcie.
 
 ## Etap 3 — Instagram (screenshot) + Facebook
