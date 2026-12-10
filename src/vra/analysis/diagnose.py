@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from vra.analysis import llm
 from vra.analysis.context import (
@@ -80,6 +80,17 @@ def _cost(usage: llm.Usage, backend: str) -> str:
     return f"{tokens}, subskrypcja" if backend == "claude-code" else f"{tokens}, ${usage.cost_usd:.4f}"
 
 
+def _summary_valid(d: Diagnoses) -> bool:
+    """A cached summary is reused only if it still matches the current schema."""
+    if d.summary is None or d.summary.result is None:
+        return False
+    try:
+        SummaryDiagnosis.model_validate(d.summary.result)
+    except ValidationError:
+        return False
+    return True
+
+
 def load_diagnoses(out: Path, model: str) -> Diagnoses:
     p = out / "diagnoses.json"
     if p.exists():
@@ -109,8 +120,12 @@ def _summary_request(art: Artefacts, meta: VideoMeta, d: Diagnoses) -> list[dict
         "",
         "Diagnozy zdarzeń (JSON):",
     ]
+    events = {e.id: e for e in det.events}
     for entry in d.entries.values():
         if entry.result:
+            e = events.get(entry.event_id)
+            when = f" {mmss(e.t_start)}–{mmss(e.t_end)}, {-e.loss_pp:+.1f} p.p." if e else ""
+            lines.append(f"Zdarzenie {entry.event_id} ({entry.kind}{when}):")
             lines.append(json.dumps(entry.result, ensure_ascii=False))
     return [{"type": "text", "text": "\n".join(lines)}, {"type": "text", "text": SUMMARY_TASK}]
 
@@ -215,7 +230,7 @@ def run_diagnosis(
             raise error
     changed = bool(todo)
 
-    if changed or d.summary is None or d.summary.result is None:
+    if changed or not _summary_valid(d):
         res = llm.call_structured(
             client,
             model=model,

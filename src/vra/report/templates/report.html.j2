@@ -55,6 +55,29 @@
   .tag { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; color: var(--muted); }
   .warn { color: var(--drop); font-size: 14px; }
   ol li { margin: 6px 0; }
+  .tldr { margin: 20px 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .headline { font-size: 18px; font-weight: 600; margin: 0 0 10px; }
+  .points { margin: 0 0 6px; padding-left: 20px; }
+  .points li { margin: 4px 0; }
+  .tldr h3 { margin: 14px 0 6px; }
+  .quick { margin: 0; padding-left: 20px; }
+  .quick li { margin: 6px 0; }
+  .when { display: inline-block; min-width: 96px; margin-right: 8px; font-variant-numeric: tabular-nums;
+          color: var(--muted); font-size: 13px; }
+  details.card { padding: 0; }
+  details.card > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; gap: 12px;
+          align-items: baseline; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "▸"; margin-left: auto; color: var(--muted); }
+  details.card[open] > summary::after { content: "▾"; }
+  details.card > summary:hover { background: var(--bg); border-radius: 12px; }
+  .time { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .delta { font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+  .d-down { color: var(--drop); } .d-up { color: var(--spike); }
+  .note { color: var(--fg); }
+  .body { padding: 0 16px 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .hint { font-size: 13px; margin-top: -4px; }
+  .card { margin: 8px 0; }
   @media (max-width: 640px) { .fix { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -93,12 +116,15 @@
   </div>
 
   {% if summary %}
-  <h2>Podsumowanie</h2>
-  <div class="panel">
-    <h3>Najważniejsze wnioski</h3>
-    <ol>{% for f in summary.key_findings %}<li>{{ f }}</li>{% endfor %}</ol>
-    <h3>Poprawki według priorytetu</h3>
-    <ol>{% for p in summary.priority_fixes %}<li><b>{{ p.what }}</b> <span class="muted">({{ p.where }})</span><br>{{ p.why }}</li>{% endfor %}</ol>
+  <div class="tldr">
+    {% if summary.headline %}<p class="headline">{{ summary.headline }}</p>{% endif %}
+    {% if summary.tldr %}
+    <ul class="points">{% for f in summary.tldr %}<li>{{ f }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if summary.quick_fixes %}
+    <h3>Co poprawić</h3>
+    <ol class="quick">{% for q in summary.quick_fixes %}<li><span class="when">{{ q.when }}</span>{{ q.action }}</li>{% endfor %}</ol>
+    {% endif %}
   </div>
   {% endif %}
 
@@ -123,43 +149,64 @@
   <div class="tags">{% for t in d.tags %}<span class="tag">{{ t }}</span>{% endfor %}</div>
   {% endmacro %}
 
-  {% if hook %}
-  <h2>Hook</h2>
-  <div class="card" id="ev-hook">
-    <div class="head"><span class="pill p-hook">Hook</span>
-      <h3>00:00–{{ hook.event.t_end | mmss }}</h3>
-      <span class="muted">{{ "%.1f" | format(hook.event.retention_start * 100) }}% → {{ "%.1f" | format(hook.event.retention_end * 100) }}% ({{ "%+.1f" | format(-hook.event.loss_pp) }} p.p.)</span>
-    </div>
-    {{ thumbs(hook) }}
-    {% if hook.quote %}<blockquote>„{{ hook.quote[:600] }}{% if hook.quote | length > 600 %}…{% endif %}”</blockquote>{% endif %}
-    {% if hook.diagnosis %}
-      {% set d = hook.diagnosis %}
-      <p><b>Obietnica:</b> {{ d.promise }}<br><b>Pierwszy kadr:</b> {{ d.first_frame }}<br>
-         <b>Pierwsze zdanie:</b> {{ d.first_sentence }}<br><b>Tempo:</b> {{ d.pace }}</p>
-      {{ hypotheses(d) }}
-    {% elif hook.warning %}<p class="warn">Diagnoza nieudana: {{ hook.warning }}</p>
-    {% else %}<p class="muted">Brak diagnozy AI (uruchom analizę z kluczem API, bez --dry-run).</p>{% endif %}
-  </div>
-  {% endif %}
+  {% macro row(c) %}
+  {% set e = c.event %}
+  <summary>
+    <span class="pill p-{{ e.kind }}">{{ c.label }}</span>
+    <span class="time">{{ e.t_start | mmss }}–{{ e.t_end | mmss }}</span>
+    <span class="delta d-{{ 'up' if e.loss_pp < 0 else 'down' }}">{{ "%+.1f" | format(-e.loss_pp) }} p.p.</span>
+    <span class="note">{{ c.note or "" }}</span>
+  </summary>
+  {% endmacro %}
 
   <h2>Zdarzenia</h2>
+  <p class="muted hint">Kliknij wiersz albo zaznaczony fragment wykresu, żeby zobaczyć klatki i pełną diagnozę.</p>
+  {% if hook %}
+  <details class="card" id="ev-hook">
+    {{ row(hook) }}
+    <div class="body">
+      <div class="muted">{{ "%.1f" | format(hook.event.retention_start * 100) }}% → {{ "%.1f" | format(hook.event.retention_end * 100) }}% w pierwszych {{ hook.event.t_end | mmss }}</div>
+      {{ thumbs(hook) }}
+      {% if hook.quote %}<blockquote>„{{ hook.quote[:600] }}{% if hook.quote | length > 600 %}…{% endif %}”</blockquote>{% endif %}
+      {% if hook.diagnosis %}
+        {% set d = hook.diagnosis %}
+        <p><b>Obietnica:</b> {{ d.promise }}<br><b>Pierwszy kadr:</b> {{ d.first_frame }}<br>
+           <b>Pierwsze zdanie:</b> {{ d.first_sentence }}<br><b>Tempo:</b> {{ d.pace }}</p>
+        {{ hypotheses(d) }}
+      {% elif hook.warning %}<p class="warn">Diagnoza nieudana: {{ hook.warning }}</p>
+      {% else %}<p class="muted">Brak diagnozy AI.</p>{% endif %}
+    </div>
+  </details>
+  {% endif %}
   {% for c in cards %}
   {% set e = c.event %}
-  <div class="card" id="ev-{{ e.id }}">
-    <div class="head"><span class="pill p-{{ e.kind }}">{{ c.label }}</span>
-      <h3>{{ e.t_start | mmss }}–{{ e.t_end | mmss }}</h3>
-      <span class="muted">{{ "%.1f" | format(e.retention_start * 100) }}% → {{ "%.1f" | format(e.retention_end * 100) }}% ({{ "%+.1f" | format(-e.loss_pp) }} p.p.){% if e.slope_ratio and e.kind == "drop" %} · {{ "%.1f" | format(e.slope_ratio) }}× szybciej niż zwykle{% endif %}{% if c.shots %} · {{ c.shots.cuts }} cięć w oknie{% endif %}</span>
+  <details class="card" id="ev-{{ e.id }}">
+    {{ row(c) }}
+    <div class="body">
+      <div class="muted">{{ "%.1f" | format(e.retention_start * 100) }}% → {{ "%.1f" | format(e.retention_end * 100) }}%{% if e.slope_ratio and e.kind == "drop" %} · odpływ {{ "%.1f" | format(e.slope_ratio) }}× szybszy niż zwykle{% endif %}{% if c.shots %} · {{ c.shots.cuts }} cięć w oknie{% endif %}</div>
+      {{ thumbs(c) }}
+      {% if c.quote %}<blockquote>„{{ c.quote[:500] }}{% if c.quote | length > 500 %}…{% endif %}”</blockquote>{% endif %}
+      {% if c.ocr %}<div class="muted" style="font-size:13px">Na ekranie: {{ c.ocr | join(" · ") }}</div>{% endif %}
+      {% if c.diagnosis %}
+        <p>{{ c.diagnosis.what_happens }}</p>
+        {{ hypotheses(c.diagnosis) }}
+      {% elif c.warning %}<p class="warn">Diagnoza nieudana: {{ c.warning }}</p>
+      {% else %}<p class="muted">Brak diagnozy AI.</p>{% endif %}
     </div>
-    {{ thumbs(c) }}
-    {% if c.quote %}<blockquote>„{{ c.quote[:500] }}{% if c.quote | length > 500 %}…{% endif %}”</blockquote>{% endif %}
-    {% if c.ocr %}<div class="muted" style="font-size:13px">Na ekranie: {{ c.ocr | join(" · ") }}</div>{% endif %}
-    {% if c.diagnosis %}
-      <p>{{ c.diagnosis.what_happens }}</p>
-      {{ hypotheses(c.diagnosis) }}
-    {% elif c.warning %}<p class="warn">Diagnoza nieudana: {{ c.warning }}</p>
-    {% else %}<p class="muted">Brak diagnozy AI.</p>{% endif %}
-  </div>
+  </details>
   {% endfor %}
+
+  {% if summary and summary.key_findings %}
+  <details class="card full" id="full-summary">
+    <summary><b>Pełne podsumowanie z dowodami</b></summary>
+    <div class="body">
+      <h3>Najważniejsze wnioski</h3>
+      <ol>{% for f in summary.key_findings %}<li>{{ f }}</li>{% endfor %}</ol>
+      <h3>Wszystkie poprawki według priorytetu</h3>
+      <ol>{% for p in summary.priority_fixes %}<li><b>{{ p.what }}</b> <span class="muted">({{ p.where }})</span><br>{{ p.why }}</li>{% endfor %}</ol>
+    </div>
+  </details>
+  {% endif %}
 
   <h2>Koszt analizy</h2>
   <div class="muted">
@@ -170,5 +217,14 @@
     {% else %}Bez wywołań modelu.{% endif %}
   </div>
 </main>
+<script>
+  // Chart bands link to #ev-…: open the collapsed card before scrolling to it.
+  function openFromHash() {
+    const el = location.hash && document.querySelector(location.hash);
+    if (el && el.tagName === "DETAILS") { el.open = true; el.scrollIntoView({ block: "start" }); }
+  }
+  window.addEventListener("hashchange", openFromHash);
+  openFromHash();
+</script>
 </body>
 </html>

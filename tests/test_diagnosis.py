@@ -11,7 +11,15 @@ from typer.testing import CliRunner
 from vra.analysis import llm
 from vra.analysis.context import Artefacts, VideoMeta, build_context, render_context_text
 from vra.analysis.diagnose import load_diagnoses, plan, run_diagnosis
-from vra.analysis.prompts import EventDiagnosis, HookDiagnosis, Hypothesis, PriorityFix, SummaryDiagnosis
+from vra.analysis.prompts import (
+    EventDiagnosis,
+    EventNote,
+    HookDiagnosis,
+    Hypothesis,
+    PriorityFix,
+    QuickFix,
+    SummaryDiagnosis,
+)
 from vra.config import PROFILES, Format, Platform, Settings
 from vra.pipeline import run_offline
 from vra.report.render import render_report
@@ -43,7 +51,12 @@ def _instance(schema):
             tags=["slow_pace"],
         )
     return SummaryDiagnosis(
-        key_findings=["a", "b", "c"], priority_fixes=[PriorityFix(what="x", where="00:30", why="y")]
+        headline="Za długi wstęp",
+        tldr=["Wstęp za długi", "Gameplay działa", "Za długie ujęcia"],
+        quick_fixes=[QuickFix(when="00:00–00:30", action="Zacznij od gameplayu")],
+        event_notes=[EventNote(event_id="drop_01", note="Prośba o łapkę przed treścią")],
+        key_findings=["a", "b", "c"],
+        priority_fixes=[PriorityFix(what="x", where="00:30", why="y")],
     )
 
 
@@ -170,6 +183,18 @@ def test_diagnosis_cache_report_and_db(analysis):
     html = render_report(out, manifest, load_diagnoses(out, "m")).read_text()
     assert "<svg" in html and 'href="#ev-drop_01"' in html and 'id="ev-drop_01"' in html
     assert "Prośba o łapkę" in html and "cta_engagement" in html and "Test" in html
+    assert "Za długi wstęp" in html and "Zacznij od gameplayu" in html
+    assert "Prośba o łapkę przed treścią" in html  # one-line note in the collapsed row
+    assert '<details class="card" id="ev-drop_01">' in html
+
+    # A summary cached under an older schema is regenerated, events are not.
+    d.summary.result = {"key_findings": ["a"], "priority_fixes": []}
+    from vra.analysis.diagnose import save_diagnoses
+
+    save_diagnoses(out, d)
+    client3, msgs3 = fake_client()
+    run_diagnosis(out, art, meta, profile, model="claude-sonnet-5-5", effort="low", client=client3, log=print)
+    assert len(msgs3.calls) == 1 and msgs3.calls[0]["output_format"] is SummaryDiagnosis
 
     conn = db.connect(settings.db_path)
     events = json.loads((out / "events.json").read_text())
@@ -250,7 +275,8 @@ else:
     hyp = [{"cause": "c", "confidence": "low", "evidence": ["00:01 x"]}]
     if "key_findings" in props:
         fix = {"what": "w", "where": "00:10", "why": "y"}
-        data = {"key_findings": ["a", "b", "c"], "priority_fixes": [fix]}
+        data = {"headline": "h", "tldr": ["a"], "quick_fixes": [{"when": "00:10", "action": "x"}],
+                "event_notes": [], "key_findings": ["a", "b", "c"], "priority_fixes": [fix]}
     elif "promise" in props:
         data = {"promise": "p", "first_frame": "f", "first_sentence": "s", "pace": "t", "hypotheses": hyp,
                 "fix_this_video": "x", "fix_next_time": "y", "tags": ["slow_pace"]}

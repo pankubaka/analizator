@@ -85,6 +85,14 @@ def build_chart(
     )
 
 
+def _fallback_note(result: dict | None, limit: int = 110) -> str:
+    """One line for the collapsed row when the summary has no note for this event."""
+    if not result or not result.get("hypotheses"):
+        return ""
+    cause = result["hypotheses"][0]["cause"].split(". ")[0]
+    return cause if len(cause) <= limit else cause[: limit - 1].rsplit(" ", 1)[0] + "…"
+
+
 def _env() -> Environment:
     env = Environment(loader=PackageLoader("vra.report", "templates"), autoescape=select_autoescape())
     env.filters["mmss"] = mmss
@@ -101,6 +109,8 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
         curve["resampled"]["t"], curve["resampled"]["retention"], curve["smoothed"], det.events, det.duration
     )
 
+    summary = diagnoses.summary.result if diagnoses and diagnoses.summary else None
+    notes = {n["event_id"]: n["note"] for n in (summary or {}).get("event_notes", [])}
     cards = []
     hook_card = None
     for e in det.events:
@@ -116,6 +126,7 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
             "diagnosis": entry.result if entry else None,
             "warning": entry.warning if entry else None,
             "raw": entry.raw if entry else None,
+            "note": notes.get(e.id) or _fallback_note(entry.result if entry else None),
         }
         if e.kind == "hook":
             hook_card = card
@@ -123,7 +134,6 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
             cards.append(card)
 
     usage = diagnoses.total if diagnoses else None
-    summary = diagnoses.summary.result if diagnoses and diagnoses.summary else None
     avg_watch_s = det.average_retention * det.duration
     html = (
         _env()

@@ -10,6 +10,7 @@
 - `--dry-run` buduje paczki i pokazuje szacunkowy koszt bez wywołań; `--no-llm` pomija diagnozę; bez klucza API raport powstaje bez diagnoz.
 - Cache diagnoz per zdarzenie w `diagnoses.json`: ponowne uruchomienie woła model tylko dla brakujących.
 - Raport HTML `data/<id>/report.html`: kluczowe liczby, krzywa SVG z klikalnymi zdarzeniami, karty z miniaturami, cytatem, hipotezami, poprawkami i tagami, sekcja hooka, podsumowanie, koszt. `vra report <id>` generuje go ponownie.
+- Raport w dwóch warstwach: na górze krótkie podsumowanie (jedno zdanie, 3 wnioski, 3 poprawki z czasem), zdarzenia jako zwijane wiersze z jedną notką; klatki, hipotezy i pełne podsumowanie po rozwinięciu. Podsumowanie z pamięci podręcznej w starym schemacie liczy się ponownie.
 - SQLite `data/vra.sqlite` (videos, curves, metrics, events, diagnoses, tags) pod `vra patterns`.
 - Poprawki: brakujące okna klatek dociągane, gdy krzywa pojawi się po pierwszej analizie samego wideo; klatki przy samym końcu pliku nie wywalają analizy.
 

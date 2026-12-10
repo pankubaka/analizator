@@ -73,9 +73,23 @@ class PriorityFix(BaseModel):
     why: str
 
 
+class QuickFix(BaseModel):
+    when: str = Field(description="Zakres czasu MM:SS–MM:SS albo 'następnym razem'.")
+    action: str = Field(description="Co zrobić, maksymalnie 12 słów, tryb rozkazujący.")
+
+
+class EventNote(BaseModel):
+    event_id: str
+    note: str = Field(description="Jedno zdanie, maksymalnie 12 słów: co tu się dzieje i dlaczego.")
+
+
 class SummaryDiagnosis(BaseModel):
-    key_findings: list[str] = Field(description="Trzy najważniejsze wnioski.")
-    priority_fixes: list[PriorityFix] = Field(description="Poprawki od najważniejszej.")
+    headline: str = Field(description="Najważniejszy wniosek o filmie, jedno zdanie, maksymalnie 20 słów.")
+    tldr: list[str] = Field(description="Trzy kluczowe wnioski, każdy maksymalnie 15 słów.")
+    quick_fixes: list[QuickFix] = Field(description="Trzy najważniejsze poprawki, od największego zysku.")
+    event_notes: list[EventNote] = Field(description="Notka dla każdego zdarzenia, też hook i ending.")
+    key_findings: list[str] = Field(description="Trzy najważniejsze wnioski, rozwinięte, z dowodami.")
+    priority_fixes: list[PriorityFix] = Field(description="Pełna lista poprawek od najważniejszej.")
 
 
 SYSTEM_PROMPT = """\
@@ -123,6 +137,13 @@ pierwszy kadr, pierwsze zdanie i tempo. Wyjaśnij, skąd bierze się odpływ w t
 i zaproponuj lepszy początek."""
 
 SUMMARY_TASK = """\
-Na podstawie metryk i diagnoz poszczególnych zdarzeń napisz podsumowanie: trzy najważniejsze \
-wnioski oraz priorytetową listę poprawek (najpierw te, które dadzą najwięcej retencji). \
+Na podstawie metryk i diagnoz poszczególnych zdarzeń napisz podsumowanie w dwóch warstwach.
+
+Warstwa skrócona (czytana jako pierwsza, ma się dać przejrzeć w 20 sekund): headline, tldr, \
+quick_fixes i event_notes. Pisz prostym językiem, krótko, bez żargonu, bez nawiasów i bez \
+wyliczania dowodów. Trzymaj się limitów słów.
+
+Warstwa pełna (po rozwinięciu): key_findings z dowodami oraz priority_fixes, najpierw te, \
+które dadzą najwięcej retencji.
+
 Nie wymyślaj nowych faktów, opieraj się na diagnozach."""
