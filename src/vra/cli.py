@@ -22,11 +22,6 @@ auth_app = typer.Typer(help="Logowanie do API platform (jednorazowe).", no_args_
 app.add_typer(auth_app, name="auth")
 
 
-def _not_yet(what: str, stage: str) -> None:
-    typer.secho(f"{what}: jeszcze niezaimplementowane ({stage} w SPEC.md).", fg=typer.colors.YELLOW, err=True)
-    raise typer.Exit(code=2)
-
-
 def _version(value: bool) -> None:
     if value:
         typer.echo(f"vra {__version__}")
@@ -91,7 +86,8 @@ def analyze(
         str | None, typer.Option("--facebook", help="ID wideo/rolki na Facebooku (krzywa z Graph API).")
     ] = None,
     curve_image: Annotated[
-        Path | None, typer.Option("--curve-image", help="Screenshot wykresu retencji (np. z Instagrama).")
+        Path | None,
+        typer.Option("--curve-image", help="Screenshot wykresu retencji (Instagram, TikTok; PNG/JPG/HEIC)."),
     ] = None,
     instagram: Annotated[
         str | None, typer.Option("--instagram", help="ID rolki na Instagramie (metryki z Graph API).")
@@ -250,7 +246,13 @@ def analyze(
         typer.echo(f"  {e.id:<11} {_mmss(e.t_start)}-{_mmss(e.t_end)}  {-e.loss_pp:+.1f} p.p.")
 
     diagnoses = _diagnose(settings, result, profile_dict, dry_run=dry_run, no_llm=no_llm, force=force)
-    _finish(settings, result.dir, diagnoses, open_report=False if dry_run else open_report)
+    _finish(
+        settings,
+        result.dir,
+        diagnoses,
+        open_report=False if dry_run else open_report,
+        refresh_rules=bool(diagnoses and diagnoses.entries) and not dry_run and not no_llm,
+    )
 
 
 def _llm_client(settings):
@@ -403,7 +405,9 @@ def _open_in_browser(path: Path) -> None:
     webbrowser.open(path.resolve().as_uri())
 
 
-def _finish(settings, out: Path, diagnoses, *, open_report: bool | None = None) -> None:
+def _finish(
+    settings, out: Path, diagnoses, *, open_report: bool | None = None, refresh_rules: bool = False
+) -> None:
     import json
 
     from vra.report.index import build_index
@@ -441,6 +445,7 @@ def _finish(settings, out: Path, diagnoses, *, open_report: bool | None = None) 
     path = render_report(out, manifest, diagnoses)
     if diagnoses and diagnoses.entries and diagnoses.backend == "api":
         typer.echo(f"Koszt diagnoz łącznie: ${diagnoses.total.cost_usd:.4f}")
+    _refresh_patterns(settings, use_llm=refresh_rules, quiet=False)
     index = build_index(settings.data_dir)
     typer.secho(f"\nRaport: {path.resolve()}", fg=typer.colors.GREEN)
     typer.echo(f"Wszystkie raporty: {index.resolve()}")
@@ -489,10 +494,74 @@ def open_cmd(
     _open_in_browser(path)
 
 
+def _refresh_patterns(settings, *, use_llm: bool, force: bool = False, quiet: bool = False) -> Path | None:
+    """Rebuild data/patterns.html; rules from the model only when the stats changed."""
+    from vra.analysis import llm
+    from vra.patterns import aggregate, rules
+    from vra.patterns.report import render_patterns
+    from vra.storage import db
+
+    if not settings.db_path.exists():
+        return None
+    conn = db.connect(settings.db_path)
+    try:
+        stats = aggregate.collect(conn, settings.data_dir)
+    finally:
+        conn.close()
+    if not stats.videos:
+        return None
+    cache = settings.data_dir / "patterns.json"
+    record = rules.load(cache)
+    note = None
+    if len(stats.videos) < 2:
+        record, note = None, "Reguły pojawią się, gdy będą co najmniej 2 przeanalizowane materiały."
+    elif use_llm:
+        made = _llm_client(settings)
+        if made is None:
+            note = "Bez modelu: same statystyki."
+        else:
+            if not quiet:
+                typer.echo(f"Wzorce: {len(stats.videos)} materiałów, reguły przez {settings.model}…")
+            try:
+                record, cached = rules.generate(
+                    made[0], stats, model=settings.model, cache=cache, effort=settings.effort, force=force
+                )
+                if cached and not quiet:
+                    typer.echo("  ↺ patterns.json (cache: dane się nie zmieniły)")
+            except llm.LLMError as e:
+                typer.secho(f"Wzorce: {e}", fg=typer.colors.YELLOW, err=True)
+    elif record is not None and record.key != rules.stats_key(rules.build_prompt(stats), record.model):
+        note = "Reguły są sprzed ostatnich analiz; odświeżą się przy kolejnym `vra patterns`."
+    return render_patterns(settings.data_dir, stats, record, rules_note=note)
+
+
 @app.command()
-def patterns() -> None:
-    """Analiza wzorców ze wszystkich zapisanych materiałów."""
-    _not_yet("vra patterns", "Etap 4")
+def patterns(
+    no_llm: Annotated[bool, typer.Option("--no-llm", help="Same statystyki, bez reguł od AI.")] = False,
+    force: Annotated[bool, typer.Option("--force", help="Wygeneruj reguły od nowa.")] = False,
+    show: Annotated[bool, typer.Option("--show", help="Wypisz statystyki w terminalu.")] = False,
+    open_report: Annotated[
+        bool | None, typer.Option("--open/--no-open", help="Otwórz raport wzorców w przeglądarce.")
+    ] = None,
+) -> None:
+    """Wzorce ze wszystkich zapisanych materiałów → data/patterns.html."""
+    from vra.patterns import aggregate
+    from vra.report.index import build_index
+    from vra.storage import db
+
+    settings = get_settings()
+    if show and settings.db_path.exists():
+        conn = db.connect(settings.db_path)
+        typer.echo(aggregate.stats_text(aggregate.collect(conn, settings.data_dir)))
+        conn.close()
+    path = _refresh_patterns(settings, use_llm=not no_llm, force=force)
+    if path is None:
+        typer.secho("Brak zapisanych analiz. Najpierw `vra analyze`.", fg=typer.colors.YELLOW)
+        raise typer.Exit(code=1)
+    build_index(settings.data_dir)
+    typer.secho(f"Wzorce: {path.resolve()}", fg=typer.colors.GREEN)
+    if settings.open_reports if open_report is None else open_report:
+        _open_in_browser(path)
 
 
 if __name__ == "__main__":

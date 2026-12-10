@@ -35,7 +35,7 @@ def test_index_lists_reports_and_open_command(tmp_path, monkeypatch):
 
         index = tmp_path / "data" / "index.html"
         html = index.read_text()
-        assert "2 analiz" in html
+        assert "2 analizy" in html
         assert 'href="a/report.html"' in html and 'href="b/report.html"' in html
         assert "Rolka &lt;b&gt;" in html  # escaped
         assert "Wszystkie raporty:" in r.output

@@ -1,0 +1,264 @@
+"""Cross-video statistics from the SQLite store (SPEC 3.7). Pure SQL + file reads, no network."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+from pydantic import BaseModel
+
+from vra.analysis.prompts import TAG_LABELS
+
+LOSING = ("drop",)  # events where viewers leave
+HOLDING = ("spike", "plateau")  # events where viewers stay or come back
+MIN_VIDEOS = 5  # below this the patterns are anecdotes, not patterns
+
+
+class VideoRow(BaseModel):
+    id: str
+    title: str
+    platform: str
+    profile: str | None
+    duration_s: float
+    average_retention: float | None
+    retention_3s: float | None
+    hook_loss_pp: float | None
+    hook_tags: list[str]
+    drops: int
+    cuts_per_min: float | None
+
+
+class TagStat(BaseModel):
+    tag: str
+    in_drops: int
+    in_holds: int
+    in_hooks: int
+    videos: int  # distinct videos where the tag shows up in a drop
+    avg_drop_loss_pp: float | None
+    drop_share: float  # share of drop events carrying the tag
+    hold_share: float  # share of spike/plateau events carrying the tag
+
+
+class HookTagStat(BaseModel):
+    tag: str
+    videos: int
+    avg_hook_loss_pp: float
+    avg_retention_3s: float | None
+
+
+class EditingStat(BaseModel):
+    kind: str  # drop | hold | video
+    windows: int
+    cuts_per_min: float | None
+
+
+class GroupStat(BaseModel):
+    group: str  # e.g. "platforma: instagram" / "profil: kanal-nintendo"
+    videos: int
+    average_retention: float | None
+    retention_3s: float | None
+    hook_loss_pp: float | None
+
+
+class PatternStats(BaseModel):
+    videos: list[VideoRow]
+    tags: list[TagStat]
+    hook_tags: list[HookTagStat]
+    editing: list[EditingStat]
+    groups: list[GroupStat]
+    drop_events: int
+    hold_events: int
+
+    @property
+    def enough_data(self) -> bool:
+        return len(self.videos) >= MIN_VIDEOS
+
+
+def _avg(values) -> float | None:
+    vals = [v for v in values if v is not None]
+    return round(mean(vals), 4) if vals else None
+
+
+def _scenes(data_dir: Path, video_id: str) -> list[float] | None:
+    path = data_dir / video_id / "scenes.json"
+    try:
+        return [float(c) for c in json.loads(path.read_text(encoding="utf-8"))["cuts"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _cut_rate(cuts: list[float], start: float, end: float) -> float | None:
+    span = end - start
+    if span <= 0:
+        return None
+    return sum(1 for c in cuts if start <= c < end) / span * 60
+
+
+def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
+    videos = conn.execute(
+        "SELECT id, COALESCE(title, id), COALESCE(platform, 'other'), profile, COALESCE(duration_s, 0) "
+        "FROM videos ORDER BY created_at"
+    ).fetchall()
+    metrics: dict[str, dict[str, float]] = defaultdict(dict)
+    for vid, name, value in conn.execute("SELECT video_id, name, value FROM metrics"):
+        metrics[vid][name] = value
+    events = conn.execute("SELECT id, video_id, kind, t_start, t_end, loss_pp FROM events").fetchall()
+    tags: dict[str, set[str]] = defaultdict(set)
+    for event_id, tag in conn.execute("SELECT event_id, tag FROM tags"):
+        tags[event_id].add(tag)
+
+    by_video: dict[str, list[tuple]] = defaultdict(list)
+    for ev in events:
+        by_video[ev[1]].append(ev)
+
+    rows: list[VideoRow] = []
+    edit_windows: dict[str, list[float]] = {"drop": [], "hold": [], "video": []}
+    for vid, title, platform, profile, duration in videos:
+        m = metrics.get(vid, {})
+        evs = by_video.get(vid, [])
+        cuts = _scenes(data_dir, vid)
+        video_rate = _cut_rate(cuts, 0, duration) if cuts is not None else None
+        if video_rate is not None:
+            edit_windows["video"].append(video_rate)
+            for _, _, kind, t0, t1, _ in evs:
+                key = "drop" if kind in LOSING else "hold" if kind in HOLDING else None
+                rate = _cut_rate(cuts, t0, t1) if key else None
+                if rate is not None:
+                    edit_windows[key].append(rate)
+        rows.append(
+            VideoRow(
+                id=vid,
+                title=title,
+                platform=platform,
+                profile=profile,
+                duration_s=duration,
+                average_retention=m.get("average_retention"),
+                retention_3s=m.get("retention_3s"),
+                hook_loss_pp=m.get("hook_loss_pp"),
+                hook_tags=sorted(tags.get(f"{vid}:hook", set())),
+                drops=sum(1 for e in evs if e[2] in LOSING),
+                cuts_per_min=round(video_rate, 2) if video_rate is not None else None,
+            )
+        )
+
+    drops = [e for e in events if e[2] in LOSING]
+    holds = [e for e in events if e[2] in HOLDING]
+    hooks = [e for e in events if e[2] == "hook"]
+    all_tags = sorted({t for ts in tags.values() for t in ts})
+    tag_stats = []
+    for tag in all_tags:
+        d = [e for e in drops if tag in tags.get(e[0], ())]
+        h = [e for e in holds if tag in tags.get(e[0], ())]
+        k = [e for e in hooks if tag in tags.get(e[0], ())]
+        tag_stats.append(
+            TagStat(
+                tag=tag,
+                in_drops=len(d),
+                in_holds=len(h),
+                in_hooks=len(k),
+                videos=len({e[1] for e in d}),
+                avg_drop_loss_pp=_avg(e[5] for e in d),
+                drop_share=round(len(d) / len(drops), 3) if drops else 0.0,
+                hold_share=round(len(h) / len(holds), 3) if holds else 0.0,
+            )
+        )
+    tag_stats.sort(key=lambda s: (-s.in_drops, -(s.avg_drop_loss_pp or 0), s.tag))
+
+    hook_groups: dict[str, list[VideoRow]] = defaultdict(list)
+    for r in rows:
+        for t in r.hook_tags:
+            hook_groups[t].append(r)
+    hook_stats = [
+        HookTagStat(
+            tag=t,
+            videos=len(rs),
+            avg_hook_loss_pp=_avg(r.hook_loss_pp for r in rs) or 0.0,
+            avg_retention_3s=_avg(r.retention_3s for r in rs),
+        )
+        for t, rs in hook_groups.items()
+    ]
+    hook_stats.sort(key=lambda s: (s.avg_hook_loss_pp, s.tag))
+
+    editing = [EditingStat(kind=k, windows=len(v), cuts_per_min=_avg(v)) for k, v in edit_windows.items()]
+
+    groups: list[GroupStat] = []
+    for label, key in (("platforma", "platform"), ("profil", "profile")):
+        buckets: dict[str, list[VideoRow]] = defaultdict(list)
+        for r in rows:
+            value = getattr(r, key)
+            if value:
+                buckets[value].append(r)
+        for value, rs in sorted(buckets.items()):
+            groups.append(
+                GroupStat(
+                    group=f"{label}: {value}",
+                    videos=len(rs),
+                    average_retention=_avg(r.average_retention for r in rs),
+                    retention_3s=_avg(r.retention_3s for r in rs),
+                    hook_loss_pp=_avg(r.hook_loss_pp for r in rs),
+                )
+            )
+
+    return PatternStats(
+        videos=rows,
+        tags=tag_stats,
+        hook_tags=hook_stats,
+        editing=editing,
+        groups=groups,
+        drop_events=len(drops),
+        hold_events=len(holds),
+    )
+
+
+def stats_text(stats: PatternStats, top: int = 15) -> str:
+    """Compact Polish summary of the stats for the LLM."""
+
+    def pct(v: float | None) -> str:
+        return "—" if v is None else f"{v * 100:.0f}%"
+
+    def name(tag: str) -> str:
+        return f"{TAG_LABELS.get(tag, tag)} ({tag})"
+
+    lines = [
+        f"Materiałów: {len(stats.videos)}; spadków: {stats.drop_events}; "
+        f"momentów, gdzie widzowie zostają albo wracają (wzrost/plateau): {stats.hold_events}.",
+        "",
+        "Materiały (platforma, długość, średnia retencja, retencja po 3 s, strata w hooku, "
+        "cięcia/min, tagi hooka):",
+    ]
+    for v in stats.videos:
+        lines.append(
+            f"- {v.title} [{v.platform}, {v.duration_s:.0f} s]: {pct(v.average_retention)}, "
+            f"{pct(v.retention_3s)}, hook -{v.hook_loss_pp or 0:.1f} pp, "
+            f"{'—' if v.cuts_per_min is None else f'{v.cuts_per_min:.1f}'} cięć/min, "
+            f"hook: {', '.join(TAG_LABELS.get(x, x) for x in v.hook_tags) or '—'}"
+        )
+    lines += ["", "Tagi (w spadkach / w momentach trzymania / w hookach; średnia strata w spadkach):"]
+    for t in stats.tags[:top]:
+        loss = "—" if t.avg_drop_loss_pp is None else f"-{t.avg_drop_loss_pp:.1f} pp"
+        lines.append(
+            f"- {name(t.tag)}: {t.in_drops} ({pct(t.drop_share)} spadków, {t.videos} mat.) / "
+            f"{t.in_holds} ({pct(t.hold_share)}) / {t.in_hooks}; {loss}"
+        )
+    if stats.hook_tags:
+        lines += ["", "Typ hooka → średnia strata w hooku, retencja po 3 s:"]
+        for h in stats.hook_tags:
+            lines.append(
+                f"- {name(h.tag)} ({h.videos} mat.): -{h.avg_hook_loss_pp:.1f} pp, {pct(h.avg_retention_3s)}"
+            )
+    lines += ["", "Montaż (średnio cięć na minutę):"]
+    names = {"drop": "w oknach spadków", "hold": "w oknach trzymania", "video": "w całych materiałach"}
+    for e in stats.editing:
+        rate = "—" if e.cuts_per_min is None else f"{e.cuts_per_min:.1f}"
+        lines.append(f"- {names[e.kind]}: {rate} ({e.windows} okien)")
+    if stats.groups:
+        lines += ["", "Grupy (średnia retencja, po 3 s, strata w hooku):"]
+        for g in stats.groups:
+            lines.append(
+                f"- {g.group} ({g.videos} mat.): {pct(g.average_retention)}, {pct(g.retention_3s)}, "
+                f"-{g.hook_loss_pp or 0:.1f} pp"
+            )
+    return "\n".join(lines)

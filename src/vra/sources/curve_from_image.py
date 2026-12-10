@@ -1,4 +1,4 @@
-"""Retention curve read from a screenshot (Instagram app) by Claude vision, plus sanity checks.
+"""Retention curve read from a screenshot (Instagram / TikTok app) by Claude vision, plus sanity checks.
 
 `read_curve_image` is the only function that calls the model; checks and conversion are pure.
 """
@@ -20,7 +20,7 @@ from vra.curve.model import RetentionCurve
 MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 
 # Sanity thresholds
-START_RANGE = (0.8, 1.2)  # Instagram curves start at ~100%
+START_RANGE = (0.8, 1.2)  # Instagram / TikTok curves start at ~100%
 MAX_RISE_PP = 3.0  # rises above this are reported (rewatches are possible, but rare and small)
 AVG_TOLERANCE = 0.25  # relative difference to the reported average watch time
 MIN_POINTS = 10
@@ -65,8 +65,9 @@ class CurveCheck(BaseModel):
 
 
 SYSTEM = """\
-Odczytujesz wykres utrzymania uwagi (retencji) widzów ze screenshota aplikacji, zwykle Instagrama. \
-Zwracasz dokładne wartości liczbowe linii wykresu, bez interpretacji. Odpowiadasz po polsku."""
+Odczytujesz wykres utrzymania uwagi (retencji) widzów ze screenshota aplikacji, \
+zwykle Instagrama albo TikToka. Zwracasz dokładne wartości liczbowe linii wykresu, \
+bez interpretacji. Odpowiadasz po polsku."""
 
 TASK = """\
 Odczytaj krzywą retencji z tego screenshota.

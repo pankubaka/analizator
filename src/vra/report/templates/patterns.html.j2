@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wzorce retencji</title>
+<style>
+  :root { --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --card: #ffffff; --line: #e7e5e4;
+          --drop: #dc2626; --spike: #16a34a; --warn: #d97706; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0a09; --fg: #f5f5f4; --muted: #a8a29e; --card: #1c1917; --line: #292524; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 10px; }
+  .muted { color: var(--muted); }
+  .back { display: inline-block; margin-bottom: 10px; font-size: 13px; text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+  .tldr { margin: 20px 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .headline { font-size: 18px; font-weight: 600; margin: 0 0 10px; }
+  .rules { margin: 0; padding-left: 22px; }
+  .rules li { margin: 10px 0; }
+  .rules .meta { font-size: 13px; color: var(--muted); }
+  .conf { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; color: var(--muted); }
+  .notice { background: var(--card); border: 1px solid var(--warn); border-radius: 12px; padding: 12px 16px; margin: 16px 0; }
+  details.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; }
+  details.card > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; gap: 12px; align-items: baseline; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "▸"; margin-left: auto; color: var(--muted); }
+  details.card[open] > summary::after { content: "▾"; }
+  .body { padding: 12px 16px 16px; border-top: 1px solid var(--line); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .down { color: var(--drop); } .up { color: var(--spike); }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back muted" href="index.html">← Wszystkie raporty</a>
+  <h1>Wzorce retencji</h1>
+  <div class="muted">{{ s.videos|length|plural("materiał", "materiały", "materiałów") }} · {{ s.drop_events|plural("spadek", "spadki", "spadków") }} · {{ s.hold_events|plural("moment", "momenty", "momentów") }} trzymania · {{ generated }}</div>
+
+  {% if not s.enough_data %}
+  <div class="notice">Na razie to wczesne sygnały, nie reguły: wiarygodne wzorce pojawią się od ok. {{ min_videos }} materiałów (brakuje jeszcze {{ (min_videos - s.videos|length)|plural("materiału", "materiałów", "materiałów") }}). Każda kolejna analiza dopisuje się tu sama.</div>
+  {% endif %}
+
+  <section class="tldr">
+    {% if rules %}
+    <p class="headline">{{ rules.headline }}</p>
+    <ol class="rules">
+      {% for r in rules.rules %}
+      <li><b>{{ r.rule }}</b> <span class="conf">{{ conf[r.confidence] }}</span>
+        <div class="meta">{{ r.applies_to }} · {{ r.why }}</div></li>
+      {% endfor %}
+    </ol>
+    {% elif rules_note %}
+    <p class="muted">{{ rules_note }}</p>
+    {% endif %}
+  </section>
+
+  <h2>Szczegóły</h2>
+
+  <details class="card">
+    <summary><b>Co dzieje się w spadkach, a co w momentach trzymania</b><span class="muted">{{ tags|length|plural("zjawisko", "zjawiska", "zjawisk") }}</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>Zjawisko</th><th>w spadkach</th><th>w trzymaniu</th><th>w hookach</th><th>śr. strata</th><th>materiały</th></tr>
+        {% for t in tags %}
+        <tr><td>{{ t.label }}</td>
+          <td class="n {% if t.drop_share > t.hold_share %}down{% endif %}">{{ t.in_drops }} ({{ t.drop_share|pct }})</td>
+          <td class="n {% if t.hold_share > t.drop_share %}up{% endif %}">{{ t.in_holds }} ({{ t.hold_share|pct }})</td>
+          <td class="n">{{ t.in_hooks }}</td>
+          <td class="n">{% if t.avg_drop_loss_pp is not none %}−{{ '%.1f'|format(t.avg_drop_loss_pp) }} pp{% else %}—{% endif %}</td>
+          <td class="n">{{ t.videos }}</td></tr>
+        {% endfor %}
+      </table>
+      <p class="muted">Procent to udział spadków (albo momentów trzymania), w których zjawisko wystąpiło. Czerwone: częstsze w spadkach, zielone: częstsze tam, gdzie widzowie zostają.</p>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Hooki</b><span class="muted">typ otwarcia a strata w pierwszych sekundach</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>W hooku było</th><th>materiały</th><th>śr. strata w hooku</th><th>retencja po 3 s</th></tr>
+        {% for h in hooks %}
+        <tr><td>{{ h.label }}</td><td class="n">{{ h.videos }}</td>
+          <td class="n">−{{ '%.1f'|format(h.avg_hook_loss_pp) }} pp</td>
+          <td class="n">{% if h.avg_retention_3s is not none %}{{ h.avg_retention_3s|pct }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Montaż</b><span class="muted">cięcia na minutę</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>Gdzie</th><th>okna</th><th>cięć / min</th></tr>
+        {% for e in s.editing %}
+        <tr><td>{{ edit_names[e.kind] }}</td><td class="n">{{ e.windows }}</td>
+          <td class="n">{% if e.cuts_per_min is not none %}{{ '%.1f'|format(e.cuts_per_min) }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Platformy i profile</b></summary>
+    <div class="body">
+      <table>
+        <tr><th>Grupa</th><th>materiały</th><th>śr. retencja</th><th>po 3 s</th><th>strata w hooku</th></tr>
+        {% for g in s.groups %}
+        <tr><td>{{ g.group }}</td><td class="n">{{ g.videos }}</td>
+          <td class="n">{% if g.average_retention is not none %}{{ g.average_retention|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{% if g.retention_3s is not none %}{{ g.retention_3s|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{% if g.hook_loss_pp is not none %}−{{ '%.1f'|format(g.hook_loss_pp) }} pp{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Materiały</b><span class="muted">{{ s.videos|length }}</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>Tytuł</th><th>platforma</th><th>długość</th><th>śr. retencja</th><th>po 3 s</th><th>spadki</th><th>cięć / min</th></tr>
+        {% for v in s.videos %}
+        <tr><td><a href="{{ v.id }}/report.html">{{ v.title }}</a></td><td>{{ v.platform }}</td>
+          <td class="n">{{ v.duration_s|mmss }}</td>
+          <td class="n">{% if v.average_retention is not none %}{{ v.average_retention|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{% if v.retention_3s is not none %}{{ v.retention_3s|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{{ v.drops }}</td>
+          <td class="n">{% if v.cuts_per_min is not none %}{{ '%.1f'|format(v.cuts_per_min) }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  {% if rules and rules.caveats %}
+  <details class="card">
+    <summary><b>Ograniczenia</b></summary>
+    <div class="body"><ul>{% for c in rules.caveats %}<li>{{ c }}</li>{% endfor %}</ul></div>
+  </details>
+  {% endif %}
+  {% if usage_note %}<p class="muted">{{ usage_note }}</p>{% endif %}
+</main>
+</body>
+</html>

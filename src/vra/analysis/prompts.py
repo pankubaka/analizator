@@ -35,6 +35,35 @@ TAGS: tuple[str, ...] = (
     "external_factor",  # cause outside the material (e.g. traffic source)
 )
 
+# Polish names for reports and cross-video prompts.
+TAG_LABELS: dict[str, str] = {
+    "static_shot": "długie ujęcie bez cięć",
+    "long_explanation": "długie tłumaczenie",
+    "slow_pace": "spadek tempa",
+    "repetition": "powtórzenie",
+    "off_topic": "dygresja",
+    "broken_promise": "niespełniona obietnica",
+    "delayed_payoff": "odwlekana puenta",
+    "payoff_delivered": "obietnica spełniona",
+    "cta_engagement": "prośba o łapkę/sub",
+    "sponsor": "sponsor",
+    "self_promo": "autopromocja",
+    "intro_outro": "intro/outro",
+    "topic_change": "zmiana tematu",
+    "visual_change": "zmiana obrazu",
+    "gameplay": "gameplay",
+    "talking_head": "gadająca głowa",
+    "on_screen_text": "tekst na ekranie",
+    "humor": "humor",
+    "strong_opinion": "mocna opinia",
+    "key_information": "kluczowa informacja",
+    "audio_dip": "cisza/słaby dźwięk",
+    "audio_jump": "skok głośności",
+    "music": "sama muzyka",
+    "natural_decay": "naturalny odpływ",
+    "external_factor": "czynnik zewnętrzny",
+}
+
 Tag = Literal[TAGS]  # type: ignore[valid-type]
 Confidence = Literal["low", "medium", "high"]
 

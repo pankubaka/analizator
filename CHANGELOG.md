@@ -1,5 +1,13 @@
 # Changelog
 
+## Etap 4 — Wzorce + TikTok
+
+- `vra patterns` → `data/patterns.html`: zjawiska (tagi) w spadkach vs. w momentach trzymania (wzrosty/plateau) z udziałem i średnią stratą, typ hooka vs. strata w hooku i retencja po 3 s, cięcia na minutę w oknach spadków / trzymania / w całych materiałach, rozbicie na platformy i profile, lista materiałów z linkami do raportów.
+- „Twoje reguły”: do 5 reguł od Claude (subskrypcja) na podstawie zagregowanych liczb, z pewnością i dowodem; poniżej 5 materiałów najwyżej 3 reguły z niską pewnością i uczciwą notką o próbie. Wynik w `patterns.json`, model woła się tylko, gdy statystyki się zmieniły.
+- Po każdej analizie z diagnozą raport wzorców odświeża się sam; lista raportów ma do niego link. `--no-llm` (same statystyki), `--force`, `--show` (statystyki w terminalu).
+- TikTok: oficjalne API (Display / Business) nie udostępnia krzywej retencji, tylko progi (2 s, 6 s, 25/50/100%) i średni czas dla reklamodawców, więc krzywa idzie ze screenshota z aplikacji jak na Instagramie: `--curve-image tiktok.png --platform tiktok`.
+- Polskie nazwy tagów (`TAG_LABELS`) i odmiana liczebników w raportach.
+
 ## Etap 3 — Instagram (screenshot) + Facebook
 
 - `--curve-image`: odczyt krzywej retencji ze screenshota przez Claude vision (backend z `VRA_LLM_BACKEND`, domyślnie subskrypcja), JSON walidowany przez pydantic, cache w `curve_image.json`, kopia obrazka `curve_source.*`; screenshoty HEIC z iPhone'a konwertowane do PNG (sips, poza macOS ffmpeg).

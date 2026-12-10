@@ -93,9 +93,19 @@ def _fallback_note(result: dict | None, limit: int = 110) -> str:
     return cause if len(cause) <= limit else cause[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
+def plural(n: int, one: str, few: str, many: str) -> str:
+    """Polish plural: 1 materiał, 2 materiały, 5 materiałów (12-14 take the 'many' form)."""
+    if n == 1:
+        return f"{n} {one}"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return f"{n} {few}"
+    return f"{n} {many}"
+
+
 def _env() -> Environment:
     env = Environment(loader=PackageLoader("vra.report", "templates"), autoescape=True)
     env.filters["mmss"] = mmss
+    env.filters["plural"] = plural
     env.filters["pct"] = lambda v: f"{v * 100:.0f}%"
     return env
 

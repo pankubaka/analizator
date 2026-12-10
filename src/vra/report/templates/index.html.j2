@@ -20,6 +20,7 @@
   a.row { display: block; text-decoration: none; color: inherit; background: var(--card);
           border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 10px 0; }
   a.row:hover { border-color: var(--accent); }
+  a.patterns { margin-top: 20px; border-color: var(--accent); }
   .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   .top b { font-size: 17px; }
   .stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 4px; }
@@ -30,7 +31,9 @@
 <body>
 <main>
   <h1>Raporty retencji</h1>
-  <div class="muted">{{ rows|length }} analiz · najnowsze na górze · strona odświeża się po każdej analizie</div>
+  <div class="muted">{{ rows|length|plural("analiza", "analizy", "analiz") }} · najnowsze na górze · strona odświeża się po każdej analizie</div>
+  {% if patterns %}<a class="row patterns" href="patterns.html"><b>Wzorce ze wszystkich materiałów →</b>
+    <div class="muted">Co powtarza się w spadkach, jakie hooki trzymają, reguły na kolejne materiały</div></a>{% endif %}
   {% if rows %}
   <input id="q" type="search" placeholder="Szukaj po tytule albo platformie…" autocomplete="off">
   <div id="list">

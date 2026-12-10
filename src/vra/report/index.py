@@ -50,7 +50,11 @@ def collect(data_dir: Path) -> list[dict]:
 
 def build_index(data_dir: Path) -> Path:
     data_dir.mkdir(parents=True, exist_ok=True)
-    html = _env().get_template("index.html.j2").render(rows=collect(data_dir))
+    html = (
+        _env()
+        .get_template("index.html.j2")
+        .render(rows=collect(data_dir), patterns=(data_dir / "patterns.html").exists())
+    )
     path = data_dir / "index.html"
     path.write_text(html, encoding="utf-8")
     return path
