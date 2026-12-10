@@ -1,0 +1,49 @@
+import pytest
+
+from vra.sources.youtube import parse_iso_duration, parse_retention_report, parse_video_resource
+
+
+def test_iso_duration():
+    assert parse_iso_duration("PT9M6S") == 546
+    assert parse_iso_duration("PT1H2M3S") == 3723
+    assert parse_iso_duration("PT45S") == 45
+    assert parse_iso_duration("P1DT1S") == 86401
+    with pytest.raises(ValueError):
+        parse_iso_duration("9 minutes")
+
+
+def test_video_resource():
+    resp = {
+        "items": [
+            {
+                "snippet": {"title": "Film", "publishedAt": "2026-12-03T17:00:00Z", "channelId": "UC1"},
+                "contentDetails": {"duration": "PT2M"},
+            }
+        ]
+    }
+    meta = parse_video_resource(resp, "abc")
+    assert meta.title == "Film"
+    assert meta.duration_s == 120
+    with pytest.raises(ValueError):
+        parse_video_resource({"items": []}, "abc")
+
+
+def test_retention_report_to_seconds():
+    resp = {
+        "columnHeaders": [
+            {"name": "elapsedVideoTimeRatio"},
+            {"name": "audienceWatchRatio"},
+            {"name": "relativeRetentionPerformance"},
+        ],
+        "rows": [[0.5, 0.4, 0.5], [0.0, 1.05, 0.6], [1.0, 0.2, 0.4]],
+    }
+    c = parse_retention_report(resp, 200.0, "abc")
+    assert c.t == [0.0, 100.0, 200.0]
+    assert c.retention == [1.05, 0.4, 0.2]  # > 1 kept: rewatches
+    assert c.relative_performance == [0.6, 0.5, 0.4]
+    assert c.source == "youtube:abc"
+
+
+def test_retention_report_empty():
+    with pytest.raises(ValueError, match="krzywej"):
+        parse_retention_report({"columnHeaders": [], "rows": []}, 10, "abc")

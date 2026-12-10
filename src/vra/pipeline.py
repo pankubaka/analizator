@@ -56,6 +56,10 @@ class AnalysisManifest(BaseModel):
     duration: float
     created_at: str
     steps_skipped: list[str] = []
+    title: str | None = None
+    external_id: str | None = None
+    published_at: str | None = None
+    profile: str | None = None
 
 
 class OfflineResult(BaseModel):
@@ -70,18 +74,23 @@ def run_offline(
     *,
     video: Path | None,
     curve_file: Path | None,
+    curve: RetentionCurve | None = None,
     platform: Platform = Platform.other,
     fmt: Format | None = None,
     analysis_id: str | None = None,
     duration: float | None = None,
     force: bool = False,
     skip: set[str] | None = None,
+    title: str | None = None,
+    external_id: str | None = None,
+    published_at: str | None = None,
+    profile_name: str | None = None,
     log: Log = print,
 ) -> OfflineResult:
-    if video is None and curve_file is None:
+    if video is None and curve_file is None and curve is None:
         raise ValueError("Podaj --file i/lub --curve-file.")
     skip = set(skip or ())
-    base_name = (video or curve_file).stem  # type: ignore[union-attr]
+    base_name = external_id or (video or curve_file).stem  # type: ignore[union-attr]
     aid = analysis_id or slugify(base_name)
     out = settings.analysis_dir(aid)
     out.mkdir(parents=True, exist_ok=True)
@@ -94,9 +103,9 @@ def run_offline(
         media = cached(out / "probe.json", MediaInfo, lambda: probe(video), force, log)
         duration = media.duration
 
-    curve: RetentionCurve | None = None
     if curve_file is not None:
         curve = load_curve_file(curve_file, duration=duration)
+    if curve is not None:
         if duration is None:
             duration = curve.duration
         elif abs(curve.duration - duration) > 1e-6:
@@ -124,18 +133,10 @@ def run_offline(
         index: FrameIndex | None = None
         if "frames" not in skip:
 
-            def make_frames() -> FrameIndex:
-                frames = extract_index_frames(
-                    video,
-                    frames_dir,
-                    frames_dir / "index",
-                    profile.index_frame_step_s,
-                    profile.frame_long_side_px,
-                    media.fps,
-                )
+            def event_windows(events: list) -> dict[str, list]:
                 windows = {}
-                for event in detection.events if detection else []:
-                    last = max(0.0, media.duration - 0.05)  # no frame exists exactly at the end
+                last = max(0.0, media.duration - 0.05)  # no frame exists exactly at the end
+                for event in events:
                     ts = window_timestamps(
                         min(event.window_start, last),
                         min(event.window_end, last),
@@ -145,14 +146,31 @@ def run_offline(
                     windows[event.id] = extract_frames_at(
                         video, frames_dir, frames_dir / "windows" / event.id, ts, profile.frame_long_side_px
                     )
+                return windows
+
+            def make_frames() -> FrameIndex:
+                frames = extract_index_frames(
+                    video,
+                    frames_dir,
+                    frames_dir / "index",
+                    profile.index_frame_step_s,
+                    profile.frame_long_side_px,
+                    media.fps,
+                )
                 return FrameIndex(
                     step_s=profile.index_frame_step_s,
                     long_side_px=profile.frame_long_side_px,
                     frames=frames,
-                    windows=windows,
+                    windows=event_windows(detection.events if detection else []),
                 )
 
             index = cached(frames_dir / "index.json", FrameIndex, make_frames, force, log)
+            # The index may have been cached before a curve was known: add missing event windows.
+            missing = [e for e in (detection.events if detection else []) if e.id not in index.windows]
+            if missing:
+                index.windows.update(event_windows(missing))
+                write_json(frames_dir / "index.json", index)
+                log(f"  ✓ frames/windows ({len(missing)} okien zdarzeń)")
 
         if "scenes" not in skip:
             from vra.media.scenes import Scenes, detect_scenes
@@ -188,6 +206,15 @@ def run_offline(
                 log,
             )
 
+    # Metadata given on an earlier run (e.g. --title) survives re-runs without it.
+    prev: dict = {}
+    if (out / "analysis.json").exists():
+        prev = json.loads((out / "analysis.json").read_text(encoding="utf-8"))
+    title = title or prev.get("title")
+    external_id = external_id or prev.get("external_id")
+    published_at = published_at or prev.get("published_at")
+    profile_name = profile_name or prev.get("profile")
+
     manifest = AnalysisManifest(
         id=aid,
         platform=platform,
@@ -197,6 +224,10 @@ def run_offline(
         duration=duration,
         created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         steps_skipped=sorted(skip),
+        title=title,
+        external_id=external_id,
+        published_at=published_at,
+        profile=profile_name,
     )
     write_json(out / "analysis.json", manifest)
     return OfflineResult(dir=out, manifest=manifest, media=media, detection=detection)

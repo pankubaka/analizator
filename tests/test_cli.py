@@ -17,5 +17,12 @@ def test_analyze_requires_input():
 
 
 def test_unimplemented_sources_exit_cleanly():
-    result = runner.invoke(app, ["analyze", "--youtube", "abc"])
+    result = runner.invoke(app, ["analyze", "--facebook", "abc"])
     assert result.exit_code == 2
+
+
+def test_youtube_without_token_explains(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    result = runner.invoke(app, ["analyze", "--youtube", "abc"])
+    assert result.exit_code == 1
+    assert "vra auth youtube" in result.output

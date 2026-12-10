@@ -28,6 +28,31 @@ Wyniki trafiają do `data/<id>/`: `probe.json`, `curve.json`, `events.json`, `fr
 
 Pierwsza transkrypcja pobiera model faster-whisper z Hugging Face (`small` na CPU, `large-v3` na GPU; zmienisz to w `VRA_WHISPER_MODEL`).
 
+## Diagnoza AI i raport (Etap 2)
+
+Diagnozy domyślnie idą przez `claude -p`, czyli Claude Code zalogowany Twoją subskrypcją Claude (bez opłat za API, liczy się do limitów subskrypcji). Wystarczy raz `claude auth login`. Alternatywnie `VRA_LLM_BACKEND=api` i klucz `ANTHROPIC_API_KEY` w `.env`. Bez żadnego z nich raport HTML powstaje z samymi danymi.
+
+```bash
+# krzywa z eksportu YouTube Studio
+uv run vra analyze --file master.mp4 --curve-file Wszystkie.csv --platform youtube --title "Tytuł filmu"
+# albo krzywa i metadane prosto z YouTube (po jednorazowym `uv run vra auth youtube`)
+uv run vra analyze --youtube <VIDEO_ID> --file master.mp4
+# najpierw sam szacunek kosztu
+uv run vra analyze --youtube <VIDEO_ID> --file master.mp4 --dry-run
+# raport od nowa z zapisanych danych
+uv run vra report <analysis_id>
+```
+
+Raport: `data/<id>/report.html` (otwiera się offline; miniatury z katalogu `frames/` obok). Profil kanału: `--profile kanal-nintendo` (plik `config/profiles/kanal-nintendo.yaml`, wzór w `example.yaml`).
+
+### Eksport krzywej z YouTube Studio
+
+Analityka → film → Tryb zaawansowany → raport „Utrzymanie uwagi odbiorców” → ikona pobierania. Z ZIP-a potrzebny jest `Wszystkie.csv` (kolumny „Pozycja filmu (%)” i „Bezwzględny wskaźnik utrzymania uwagi odbiorców (%)”).
+
+### OAuth YouTube
+
+W Google Cloud Console włącz YouTube Analytics API i YouTube Data API v3, utwórz klienta OAuth typu „Aplikacja komputerowa” i zapisz pobrany JSON jako `~/.vra/client_secret.json`. Potem `uv run vra auth youtube`.
+
 ### Format pliku krzywej
 
 CSV z nagłówkiem albo JSON. Czas w sekundach (`t`, `time`, `seconds`) albo pozycja względna (`elapsedVideoTimeRatio`, `ratio`; wtedy długość bierze się z wideo albo `--duration`). Retencja jako ułamek (`retention`, `audienceWatchRatio`) albo w procentach (wartości > 5 są dzielone przez 100). Opcjonalnie `relativeRetentionPerformance`.
