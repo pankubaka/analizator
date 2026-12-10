@@ -6,7 +6,12 @@ The only module that talks to the Anthropic API; tests pass a fake client.
 from __future__ import annotations
 
 import base64
+import json
+import os
+import subprocess
+import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -116,8 +121,105 @@ def make_client(api_key: str = "") -> Any:
     return anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
 
 
+class ClaudeCodeClient:
+    """Runs `claude -p` (Claude Code signed in with a Claude subscription) instead of the API.
+
+    No tools, our own system prompt, images passed as base64 content blocks over stream-json,
+    output constrained by --json-schema. API keys are removed from the environment so the
+    subscription is used, never pay-as-you-go API billing.
+    """
+
+    def __init__(self, binary: str = "claude", timeout_s: float = 900.0):
+        self.binary = binary
+        self.timeout_s = timeout_s
+
+    def command(self, *, model: str, system: str, schema: type[BaseModel], effort: str) -> list[str]:
+        return [
+            self.binary, "-p",
+            "--input-format", "stream-json",
+            "--output-format", "stream-json", "--verbose",
+            "--tools", "",
+            "--system-prompt", system,
+            "--json-schema", json.dumps(schema.model_json_schema(), ensure_ascii=False),
+            "--model", model,
+            "--effort", effort,
+            "--no-session-persistence",
+        ]  # fmt: skip
+
+    def run(self, cmd: list[str], stdin: str) -> str:
+        env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+        # Outside the repository, so no CLAUDE.md or project settings leak into the prompt.
+        with tempfile.TemporaryDirectory(prefix="vra-claude-") as cwd:
+            try:
+                proc = subprocess.run(
+                    cmd, input=stdin, capture_output=True, text=True, cwd=cwd, env=env, timeout=self.timeout_s
+                )
+            except FileNotFoundError as e:
+                raise LLMError(f"Nie znaleziono `{self.binary}` (Claude Code) w PATH.") from e
+            except subprocess.TimeoutExpired as e:
+                raise LLMError(f"`claude -p` nie odpowiedział w {self.timeout_s:.0f} s.") from e
+        return proc.stdout
+
+    def ask(
+        self, *, model: str, system: str, content: list[dict], schema: type[BaseModel], effort: str
+    ) -> Any:
+        line = json.dumps(
+            {"type": "user", "message": {"role": "user", "content": content}}, ensure_ascii=False
+        )
+        out = self.run(self.command(model=model, system=system, schema=schema, effort=effort), line + "\n")
+        return parse_claude_code_output(out, model)
+
+
+def parse_claude_code_output(stdout: str, model: str) -> Any:
+    """The `result` event of `claude -p --output-format stream-json` -> an API-like response."""
+    result = None
+    served = model
+    for raw_line in stdout.splitlines():
+        try:
+            ev = json.loads(raw_line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "assistant":
+            served = (ev.get("message") or {}).get("model") or served
+        if ev.get("type") == "result":
+            result = ev
+    if result is None:
+        raise LLMError("`claude -p` nie zwrócił wyniku. " + stdout[-300:])
+    text = result.get("result") or ""
+    if result.get("is_error"):
+        if "authenticate" in text.lower() or "login" in text.lower() or "401" in text:
+            raise LLMError("Claude Code nie jest zalogowany. Uruchom w terminalu: claude auth login")
+        if "limit" in text.lower():
+            raise LLMError(f"Limit subskrypcji Claude: {text}")
+        raise LLMError(f"`claude -p` zwrócił błąd: {text[:300]}")
+    structured = result.get("structured_output")
+    raw = json.dumps(structured, ensure_ascii=False) if structured is not None else text
+    u = result.get("usage") or {}
+    usage = SimpleNamespace(
+        input_tokens=u.get("input_tokens", 0),
+        output_tokens=u.get("output_tokens", 0),
+        cache_read_input_tokens=u.get("cache_read_input_tokens", 0),
+        cache_creation_input_tokens=u.get("cache_creation_input_tokens", 0),
+    )
+    return SimpleNamespace(
+        parsed_output=None,  # validated by call_structured from `raw`
+        content=[SimpleNamespace(type="text", text=raw)],
+        usage=usage,
+        stop_reason="end_turn",
+        model=served,
+        subscription=True,
+    )
+
+
 def _text(response: Any) -> str:
     return "".join(getattr(b, "text", "") for b in response.content if getattr(b, "type", "") == "text")
+
+
+def _usage(model: str, response: Any) -> Usage:
+    u = usage_from_response(model, response.usage)
+    if getattr(response, "subscription", False):
+        u.cost_usd = 0.0  # covered by the Claude subscription
+    return u
 
 
 def call_structured[T: BaseModel](
@@ -136,6 +238,10 @@ def call_structured[T: BaseModel](
     messages: list[dict] = [{"role": "user", "content": content}]
 
     def ask(msgs: list[dict]) -> Any:
+        if isinstance(client, ClaudeCodeClient):
+            return client.ask(
+                model=model, system=system, content=msgs[-1]["content"], schema=schema, effort=effort
+            )
         try:
             return client.beta.messages.parse(
                 model=model,
@@ -155,7 +261,7 @@ def call_structured[T: BaseModel](
             raise LLMError("Brak połączenia z API Anthropic.") from e
 
     response = ask(messages)
-    usage = usage_from_response(model, response.usage)
+    usage = _usage(model, response)
     raw = _text(response)
 
     def check(resp: Any, text: str) -> tuple[T | None, str | None]:
@@ -179,7 +285,7 @@ def call_structured[T: BaseModel](
         }
         repair = [{"role": "user", "content": [*content, note]}]
         response = ask(repair)
-        usage = usage + usage_from_response(model, response.usage)
+        usage = usage + _usage(model, response)
         raw = _text(response)
         parsed, problem = check(response, raw)
 

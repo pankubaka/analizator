@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -53,6 +54,7 @@ class DiagnosisEntry(BaseModel):
 
 class Diagnoses(BaseModel):
     model: str
+    backend: str = "api"  # "claude-code" = Claude subscription via `claude -p`
     entries: dict[str, DiagnosisEntry] = {}
     summary: DiagnosisEntry | None = None
 
@@ -71,6 +73,11 @@ class Plan(BaseModel):
     est_input_tokens: int
     est_output_tokens: int
     est_cost_usd: float
+
+
+def _cost(usage: llm.Usage, backend: str) -> str:
+    tokens = f"{usage.input_tokens + usage.cache_read_tokens + usage.cache_write_tokens:,} tok."
+    return f"{tokens}, subskrypcja" if backend == "claude-code" else f"{tokens}, ${usage.cost_usd:.4f}"
 
 
 def load_diagnoses(out: Path, model: str) -> Diagnoses:
@@ -149,18 +156,23 @@ def run_diagnosis(
     effort: str,
     client: Any,
     force: bool = False,
+    workers: int = 1,
     log: Log = print,
 ) -> Diagnoses:
     d = load_diagnoses(out, model) if not force else Diagnoses(model=model)
+    d.model = model
+    d.backend = "claude-code" if isinstance(client, llm.ClaudeCodeClient) else "api"
     plateaus = plateau_examples(art)
     now = lambda: datetime.now(UTC).isoformat(timespec="seconds")  # noqa: E731
 
-    changed = False
+    todo = []
     for ctx in contexts(art, profile):
-        eid = ctx.event.id
-        if eid in d.entries and d.entries[eid].result is not None:
-            log(f"  ↺ diagnoza {eid} (cache)")
-            continue
+        if ctx.event.id in d.entries and d.entries[ctx.event.id].result is not None:
+            log(f"  ↺ diagnoza {ctx.event.id} (cache)")
+        else:
+            todo.append(ctx)
+
+    def diagnose_one(ctx: EventContext) -> DiagnosisEntry:
         schema = HookDiagnosis if ctx.event.kind == "hook" else EventDiagnosis
         res = llm.call_structured(
             client,
@@ -172,9 +184,9 @@ def run_diagnosis(
         )
         result = res.parsed.model_dump(mode="json") if res.parsed is not None else None
         if result is not None and schema is EventDiagnosis:
-            result["event_id"] = eid  # the id is ours, not the model's
-        d.entries[eid] = DiagnosisEntry(
-            event_id=eid,
+            result["event_id"] = ctx.event.id  # the id is ours, not the model's
+        return DiagnosisEntry(
+            event_id=ctx.event.id,
             kind=ctx.event.kind,
             result=result,
             raw=None if result is not None else res.raw,
@@ -183,11 +195,25 @@ def run_diagnosis(
             usage=res.usage,
             created_at=now(),
         )
-        changed = True
-        status = "✓" if result is not None else "⚠"
-        warn = f" ({res.warning})" if res.warning else ""
-        log(f"  {status} diagnoza {eid}: ${res.usage.cost_usd:.4f}{warn}")
-        save_diagnoses(out, d)
+
+    # Calls are independent; a few in parallel, each saved as soon as it is done.
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = {pool.submit(diagnose_one, ctx): ctx for ctx in todo}
+        error: Exception | None = None
+        for fut in as_completed(futures):
+            try:
+                entry = fut.result()
+            except llm.LLMError as e:
+                error = error or e
+                continue
+            d.entries[entry.event_id] = entry
+            status = "✓" if entry.result is not None else "⚠"
+            warn = f" ({entry.warning})" if entry.warning else ""
+            log(f"  {status} diagnoza {entry.event_id}: {_cost(entry.usage, d.backend)}{warn}")
+            save_diagnoses(out, d)
+        if error is not None:
+            raise error
+    changed = bool(todo)
 
     if changed or d.summary is None or d.summary.result is None:
         res = llm.call_structured(
@@ -208,7 +234,7 @@ def run_diagnosis(
             usage=res.usage,
             created_at=now(),
         )
-        log(f"  ✓ podsumowanie: ${res.usage.cost_usd:.4f}")
+        log(f"  ✓ podsumowanie: {_cost(res.usage, d.backend)}")
         save_diagnoses(out, d)
     else:
         log("  ↺ podsumowanie (cache)")

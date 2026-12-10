@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 from typing import Annotated
 
@@ -221,20 +222,36 @@ def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, fo
         typer.echo(
             f"Diagnoza AI ({settings.model}, effort {settings.effort}): "
             f"{len(p.items)} zdarzeń + podsumowanie, "
-            f"{frames} klatek, ~{p.est_input_tokens:,} tok. wejścia → szacunkowo ${p.est_cost_usd:.2f}"
+            f"{frames} klatek, ~{p.est_input_tokens:,} tok. wejścia"
+            + (
+                " → w ramach subskrypcji Claude (claude -p)"
+                if settings.llm_backend == "claude-code"
+                else f" → szacunkowo ${p.est_cost_usd:.2f} (API)"
+            )
         )
     if dry_run:
         for eid, n, tok in p.items:
             typer.echo(f"  {eid:<11} {n:>2} klatek  ~{tok:,} tok.")
         typer.echo("--dry-run: bez wywołań modelu.")
         return existing if existing.entries else None
-    if not _has_anthropic_credentials(settings.anthropic_api_key):
+    if settings.llm_backend == "claude-code":
+        if shutil.which(settings.claude_bin) is None:
+            typer.secho(
+                f"Nie znaleziono `{settings.claude_bin}` (Claude Code), pomijam diagnozę AI.",
+                fg=typer.colors.YELLOW,
+                err=True,
+            )
+            return existing if existing.entries else None
+        client, workers = llm.ClaudeCodeClient(settings.claude_bin), 3
+    elif not _has_anthropic_credentials(settings.anthropic_api_key):
         typer.secho(
             "Brak ANTHROPIC_API_KEY w .env, pomijam diagnozę AI (raport powstanie bez niej).",
             fg=typer.colors.YELLOW,
             err=True,
         )
         return existing if existing.entries else None
+    else:
+        client, workers = llm.make_client(settings.anthropic_api_key), 4
     try:
         return diagnose.run_diagnosis(
             out,
@@ -243,8 +260,9 @@ def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, fo
             profile,
             model=settings.model,
             effort=settings.effort,
-            client=llm.make_client(settings.anthropic_api_key),
+            client=client,
             force=force,
+            workers=workers,
             log=typer.echo,
         )
     except llm.LLMError as e:
@@ -286,7 +304,7 @@ def _finish(settings, out: Path, diagnoses) -> None:
     )
     conn.close()
     path = render_report(out, manifest, diagnoses)
-    if diagnoses and diagnoses.entries:
+    if diagnoses and diagnoses.entries and diagnoses.backend == "api":
         typer.echo(f"Koszt diagnoz łącznie: ${diagnoses.total.cost_usd:.4f}")
     typer.secho(f"\nRaport: {path.resolve()}", fg=typer.colors.GREEN)
 

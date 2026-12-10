@@ -212,6 +212,7 @@ def test_cli_dry_run_and_no_key(tmp_path, monkeypatch):
     monkeypatch.setenv("VRA_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    monkeypatch.setenv("VRA_LLM_BACKEND", "api")
     get_settings.cache_clear()
     try:
         runner = CliRunner()
@@ -229,3 +230,84 @@ def test_cli_dry_run_and_no_key(tmp_path, monkeypatch):
         assert r.exit_code == 0 and "Raport:" in r.output
     finally:
         get_settings.cache_clear()
+
+
+FAKE_CLAUDE = r"""#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+schema = json.loads(args[args.index("--json-schema") + 1])
+msg = json.loads(sys.stdin.readline())
+images = sum(1 for b in msg["message"]["content"] if b["type"] == "image")
+log = os.environ["FAKE_CLAUDE_LOG"]
+with open(log, "a") as fh:
+    fh.write(json.dumps({"args": args, "images": images, "key": os.environ.get("ANTHROPIC_API_KEY"),
+                         "cwd": os.getcwd()}) + "\n")
+if os.environ.get("FAKE_CLAUDE_MODE") == "expired":
+    err = "Failed to authenticate. API Error: 401 OAuth token expired"
+    out = {"type": "result", "is_error": True, "result": err}
+else:
+    props = schema["properties"]
+    hyp = [{"cause": "c", "confidence": "low", "evidence": ["00:01 x"]}]
+    if "key_findings" in props:
+        fix = {"what": "w", "where": "00:10", "why": "y"}
+        data = {"key_findings": ["a", "b", "c"], "priority_fixes": [fix]}
+    elif "promise" in props:
+        data = {"promise": "p", "first_frame": "f", "first_sentence": "s", "pace": "t", "hypotheses": hyp,
+                "fix_this_video": "x", "fix_next_time": "y", "tags": ["slow_pace"]}
+    else:
+        data = {"event_id": "e", "what_happens": "w", "hypotheses": hyp, "fix_this_video": "x",
+                "fix_next_time": "y", "tags": ["natural_decay"]}
+    print(json.dumps({"type": "assistant", "message": {"model": "claude-sonnet-5-5"}}))
+    out = {"type": "result", "is_error": False, "result": "", "structured_output": data,
+           "usage": {"input_tokens": 100, "output_tokens": 50, "cache_read_input_tokens": 10}}
+print(json.dumps(out))
+"""
+
+
+@pytest.fixture
+def fake_claude(tmp_path, monkeypatch):
+    binary = tmp_path / "claude"
+    binary.write_text(FAKE_CLAUDE)
+    binary.chmod(0o755)
+    log = tmp_path / "calls.jsonl"
+    monkeypatch.setenv("FAKE_CLAUDE_LOG", str(log))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-should-not-leak")
+    return binary, log
+
+
+def test_claude_code_backend_end_to_end(analysis, fake_claude, tmp_path):
+    _, res, meta = analysis
+    binary, log = fake_claude
+    art = Artefacts.load(res.dir)
+    client = llm.ClaudeCodeClient(str(binary))
+    d = run_diagnosis(
+        res.dir, art, meta, PROFILES[Format.video], model="claude-sonnet-5-5", effort="low",
+        client=client, workers=3, log=print,
+    )  # fmt: skip
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert len(calls) == len(art.detection.events) + 1
+    assert all(c["key"] is None for c in calls)  # subscription, never the API key
+    assert all(str(tmp_path) not in c["cwd"] and "analizator" not in c["cwd"] for c in calls)
+    args = calls[0]["args"]
+    assert (
+        args[:2] == ["-p", "--input-format"] and "--tools" in args and args[args.index("--tools") + 1] == ""
+    )
+    assert args[args.index("--effort") + 1] == "low"
+    assert d.backend == "claude-code"
+    assert all(e.result is not None for e in d.entries.values())
+    assert d.total.cost_usd == 0.0 and d.total.input_tokens > 0
+    manifest = json.loads((res.dir / "analysis.json").read_text())
+    html = render_report(res.dir, manifest, d).read_text()
+    assert "w ramach subskrypcji Claude" in html
+
+
+def test_claude_code_expired_login(analysis, fake_claude, monkeypatch):
+    _, res, meta = analysis
+    binary, _ = fake_claude
+    monkeypatch.setenv("FAKE_CLAUDE_MODE", "expired")
+    art = Artefacts.load(res.dir)
+    with pytest.raises(llm.LLMError, match="claude auth login"):
+        run_diagnosis(
+            res.dir, art, meta, PROFILES[Format.video], model="m", effort="low",
+            client=llm.ClaudeCodeClient(str(binary)), log=print,
+        )  # fmt: skip

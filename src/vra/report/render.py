@@ -137,6 +137,7 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
             summary=summary,
             usage=usage,
             model=diagnoses.model if diagnoses else None,
+            backend=diagnoses.backend if diagnoses else None,
             avg_watch_s=avg_watch_s,
             confidence=CONFIDENCE_LABELS,
         )

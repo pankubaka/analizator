@@ -165,7 +165,8 @@
   <div class="muted">
     {% if usage %}
       Model: {{ model }} · wejście: {{ usage.input_tokens }} tok. (cache: {{ usage.cache_read_tokens }} odczyt, {{ usage.cache_write_tokens }} zapis)
-      · wyjście: {{ usage.output_tokens }} tok. · koszt: ${{ "%.4f" | format(usage.cost_usd) }}
+      · wyjście: {{ usage.output_tokens }} tok. ·
+      {% if backend == "claude-code" %}w ramach subskrypcji Claude (Claude Code){% else %}koszt: ${{ "%.4f" | format(usage.cost_usd) }}{% endif %}
     {% else %}Bez wywołań modelu.{% endif %}
   </div>
 </main>

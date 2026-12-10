@@ -6,6 +6,7 @@
 - `vra analyze --youtube <ID> --file master.mp4`: krzywa (`audienceWatchRatio`, `relativeRetentionPerformance`) i metadane (tytuł, długość, data publikacji) z API; z `--curve-file` krzywa z pliku, a metadane z API, jeśli jest token.
 - Paczki kontekstu per zdarzenie: krzywa w oknie, do 10 klatek, transkrypcja okna + 15 s wcześniej, OCR, montaż (okno vs. film), audio, profil kanału (`--profile`), plateau jako kontrprzykład.
 - Diagnoza Claude (`VRA_MODEL`, `VRA_EFFORT`): hook, każde zdarzenie, podsumowanie; odpowiedzi jako JSON walidowany przez pydantic (structured outputs), jedna próba naprawy, potem surowa odpowiedź + ostrzeżenie; server-side fallback przy odmowie; cache promptu systemowego; koszt w USD per wywołanie.
+- Backend diagnoz `claude-code` (domyślny): `claude -p` bez narzędzi, z własnym promptem systemowym, klatkami przez stream-json i `--json-schema`, w ramach subskrypcji Claude (klucze API usuwane ze środowiska). `VRA_LLM_BACKEND=api` przełącza na Anthropic API.
 - `--dry-run` buduje paczki i pokazuje szacunkowy koszt bez wywołań; `--no-llm` pomija diagnozę; bez klucza API raport powstaje bez diagnoz.
 - Cache diagnoz per zdarzenie w `diagnoses.json`: ponowne uruchomienie woła model tylko dla brakujących.
 - Raport HTML `data/<id>/report.html`: kluczowe liczby, krzywa SVG z klikalnymi zdarzeniami, karty z miniaturami, cytatem, hipotezami, poprawkami i tagami, sekcja hooka, podsumowanie, koszt. `vra report <id>` generuje go ponownie.

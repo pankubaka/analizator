@@ -30,7 +30,7 @@ Pierwsza transkrypcja pobiera model faster-whisper z Hugging Face (`small` na CP
 
 ## Diagnoza AI i raport (Etap 2)
 
-Do diagnoz potrzebny jest klucz API Anthropic w `.env` (`ANTHROPIC_API_KEY=...`). Bez niego raport HTML powstaje z samymi danymi.
+Diagnozy domyślnie idą przez `claude -p`, czyli Claude Code zalogowany Twoją subskrypcją Claude (bez opłat za API, liczy się do limitów subskrypcji). Wystarczy raz `claude auth login`. Alternatywnie `VRA_LLM_BACKEND=api` i klucz `ANTHROPIC_API_KEY` w `.env`. Bez żadnego z nich raport HTML powstaje z samymi danymi.
 
 ```bash
 # krzywa z eksportu YouTube Studio

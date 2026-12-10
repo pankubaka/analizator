@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -37,6 +38,11 @@ class Settings(BaseSettings):
 
     anthropic_api_key: str = Field("", validation_alias=_env("ANTHROPIC_API_KEY"))
     model: str = Field("claude-sonnet-5-5", validation_alias=_env("VRA_MODEL"))
+    # Diagnoses via `claude -p` (Claude subscription, default) or the Anthropic API (needs a key).
+    llm_backend: Literal["claude-code", "api"] = Field(
+        "claude-code", validation_alias=_env("VRA_LLM_BACKEND")
+    )
+    claude_bin: str = Field("claude", validation_alias=_env("VRA_CLAUDE_BIN"))
     # Thinking depth / spend for diagnoses: low | medium | high | xhigh | max
     effort: str = Field("medium", validation_alias=_env("VRA_EFFORT"))
     profiles_dir: Path = Field(Path("./config/profiles"), validation_alias=_env("VRA_PROFILES_DIR"))
