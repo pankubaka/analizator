@@ -22,6 +22,8 @@
   h2 { font-size: 19px; margin: 40px 0 12px; }
   h3 { font-size: 16px; margin: 0; }
   .muted { color: var(--muted); }
+  .back { display: inline-block; margin-bottom: 10px; font-size: 13px; text-decoration: none; }
+  .back:hover { text-decoration: underline; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
   .kpi b { display: block; font-size: 22px; }
@@ -78,11 +80,15 @@
   .body { padding: 0 16px 16px; border-top: 1px solid var(--line); padding-top: 12px; }
   .hint { font-size: 13px; margin-top: -4px; }
   .card { margin: 8px 0; }
+  .overlay { position: relative; display: inline-block; max-width: 360px; }
+  .overlay img { display: block; width: 100%; border-radius: 8px; }
+  .overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   @media (max-width: 640px) { .fix { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <main>
+  <a class="back muted" href="../index.html">← Wszystkie raporty</a>
   <h1>{{ m.title or m.id }}</h1>
   <div class="muted">
     {{ m.platform }} · {{ m.format }} · {{ m.duration | mmss }}{% if m.external_id %} · {{ m.external_id }}{% endif %}
@@ -94,7 +100,10 @@
     <div class="kpi"><b>{{ value | pct }}</b><span>retencja po {{ label }}</span></div>
     {% endfor %}
     <div class="kpi"><b>{{ det.average_retention | pct }}</b><span>średni % obejrzenia</span></div>
-    <div class="kpi"><b>{{ avg_watch_s | mmss }}</b><span>średni czas oglądania</span></div>
+    <div class="kpi"><b>{{ avg_watch_s | mmss }}</b><span>średni czas oglądania{% if curve_img %} (z krzywej){% endif %}</span></div>
+    {% if metrics.views %}<div class="kpi"><b>{{ "{:,}".format(metrics.views | int).replace(",", " ") }}</b><span>wyświetlenia</span></div>{% endif %}
+    {% set reported = metrics.avg_watch_time_s or metrics.ig_reels_avg_watch_time_s %}
+    {% if reported %}<div class="kpi"><b>{{ "%.1f" | format(reported) }} s</b><span>średni czas wg platformy</span></div>{% endif %}
   </div>
 
   <div class="panel">
@@ -114,6 +123,25 @@
     </svg>
     <div class="muted" style="font-size:13px">Kliknij zaznaczony fragment, żeby przejść do jego karty.</div>
   </div>
+
+  {% if curve_img %}
+  <details class="card" id="curve-check">
+    <summary>
+      <b>Krzywa odczytana ze screenshota</b>
+      {% if curve_img.warnings %}<span class="warn">⚠ {{ curve_img.warnings | length }} {{ "uwaga" if curve_img.warnings | length == 1 else "uwagi" }}</span>
+      {% else %}<span class="muted">odczyt wygląda poprawnie</span>{% endif %}
+    </summary>
+    <div class="body">
+      <p class="muted">Niebieska linia to odczyt nałożony na oryginalny wykres. Jeśli się rozjeżdża, popraw screenshot (cały wykres, bez przycięcia osi) i uruchom z --force.</p>
+      <div class="overlay">
+        <img src="{{ curve_img.image }}" alt="screenshot wykresu retencji">
+        <svg viewBox="0 0 1 1" preserveAspectRatio="none"><polyline points="{{ curve_img.points }}" fill="none" stroke="#2563eb" stroke-width="3" vector-effect="non-scaling-stroke" stroke-opacity=".85"/></svg>
+      </div>
+      {% for w in curve_img.warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
+      <p class="muted">Start: {{ curve_img.check.start_pct }}%{% if curve_img.check.est_avg_watch_s %} · średni czas z krzywej: {{ "%.1f" | format(curve_img.check.est_avg_watch_s) }} s{% endif %}{% if curve_img.check.reported_avg_watch_s %} · wg platformy: {{ "%.1f" | format(curve_img.check.reported_avg_watch_s) }} s{% endif %}{% if curve_img.notes %} · {{ curve_img.notes }}{% endif %}</p>
+    </div>
+  </details>
+  {% endif %}
 
   {% if summary %}
   <div class="tldr">

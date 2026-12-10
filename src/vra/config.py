@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     effort: str = Field("medium", validation_alias=_env("VRA_EFFORT"))
     profiles_dir: Path = Field(Path("./config/profiles"), validation_alias=_env("VRA_PROFILES_DIR"))
     data_dir: Path = Field(Path("./data"), validation_alias=_env("VRA_DATA_DIR"))
+    # Open the report in the default browser when an analysis finishes.
+    open_reports: bool = Field(True, validation_alias=_env("VRA_OPEN_REPORTS"))
 
     # "auto" -> large-v3 on GPU, small on CPU
     whisper_model: str = Field("auto", validation_alias=_env("VRA_WHISPER_MODEL"))
@@ -59,6 +61,7 @@ class Settings(BaseSettings):
     meta_access_token: str = Field("", validation_alias=_env("META_ACCESS_TOKEN"))
     meta_ig_user_id: str = Field("", validation_alias=_env("META_IG_USER_ID"))
     meta_page_id: str = Field("", validation_alias=_env("META_PAGE_ID"))
+    meta_graph_version: str = Field("v25.0", validation_alias=_env("META_GRAPH_VERSION"))
 
     # OCR runs on every n-th index frame (1 = all frames)
     ocr_stride: int = Field(1, ge=1, validation_alias=_env("VRA_OCR_STRIDE"))

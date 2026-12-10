@@ -60,6 +60,7 @@ class AnalysisManifest(BaseModel):
     external_id: str | None = None
     published_at: str | None = None
     profile: str | None = None
+    metrics: dict[str, float] = {}  # platform aggregates (views, avg watch time…)
 
 
 class OfflineResult(BaseModel):
@@ -85,12 +86,14 @@ def run_offline(
     external_id: str | None = None,
     published_at: str | None = None,
     profile_name: str | None = None,
+    metrics: dict[str, float] | None = None,
     log: Log = print,
 ) -> OfflineResult:
     if video is None and curve_file is None and curve is None:
         raise ValueError("Podaj --file i/lub --curve-file.")
     skip = set(skip or ())
-    base_name = external_id or (video or curve_file).stem  # type: ignore[union-attr]
+    source = video or curve_file
+    base_name = external_id or (source.stem if source else "analysis")
     aid = analysis_id or slugify(base_name)
     out = settings.analysis_dir(aid)
     out.mkdir(parents=True, exist_ok=True)
@@ -214,6 +217,7 @@ def run_offline(
     external_id = external_id or prev.get("external_id")
     published_at = published_at or prev.get("published_at")
     profile_name = profile_name or prev.get("profile")
+    metrics = metrics or prev.get("metrics") or {}
 
     manifest = AnalysisManifest(
         id=aid,
@@ -228,6 +232,7 @@ def run_offline(
         external_id=external_id,
         published_at=published_at,
         profile=profile_name,
+        metrics=metrics,
     )
     write_json(out / "analysis.json", manifest)
     return OfflineResult(dir=out, manifest=manifest, media=media, detection=detection)

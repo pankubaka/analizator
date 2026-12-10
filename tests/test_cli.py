@@ -16,9 +16,17 @@ def test_analyze_requires_input():
     assert result.exit_code != 0
 
 
-def test_unimplemented_sources_exit_cleanly():
-    result = runner.invoke(app, ["analyze", "--facebook", "abc"])
-    assert result.exit_code == 2
+def test_facebook_without_token_explains(monkeypatch):
+    from vra.config import get_settings
+
+    monkeypatch.setenv("META_ACCESS_TOKEN", "")
+    get_settings.cache_clear()
+    try:
+        result = runner.invoke(app, ["analyze", "--facebook", "abc"])
+    finally:
+        get_settings.cache_clear()
+    assert result.exit_code == 1
+    assert "META_ACCESS_TOKEN" in result.output
 
 
 def test_youtube_without_token_explains(monkeypatch, tmp_path):

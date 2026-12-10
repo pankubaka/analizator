@@ -43,7 +43,22 @@ uv run vra analyze --youtube <VIDEO_ID> --file master.mp4 --dry-run
 uv run vra report <analysis_id>
 ```
 
-Raport: `data/<id>/report.html` (otwiera się offline; miniatury z katalogu `frames/` obok). Profil kanału: `--profile kanal-nintendo` (plik `config/profiles/kanal-nintendo.yaml`, wzór w `example.yaml`).
+Raport: `data/<id>/report.html` otwiera się sam w przeglądarce po analizie (`--no-open` albo `VRA_OPEN_REPORTS=0` to wyłącza; działa offline, miniatury z katalogu `frames/` obok). Lista wszystkich analiz jest w `data/index.html` i odświeża się po każdej analizie, więc wystarczy ją raz dodać do zakładek. Z terminala: `uv run vra open` (lista) albo `uv run vra open <id>` (raport). Profil kanału: `--profile kanal-nintendo` (plik `config/profiles/kanal-nintendo.yaml`, wzór w `example.yaml`).
+
+## Instagram i Facebook (Etap 3)
+
+```bash
+# Instagram: krzywa ze screenshota (Statystyki rolki → Utrzymanie uwagi), średni czas oglądania do kontroli
+uv run vra analyze --file reel.mp4 --curve-image ig_retencja.png --avg-watch-time 0:09 --platform instagram
+# z tokenem Meta: metryki rolki (wyświetlenia, zasięg, zapisania, średni czas) prosto z API
+uv run vra analyze --file reel.mp4 --curve-image ig_retencja.png --instagram <MEDIA_ID>
+# Facebook: krzywa i metadane rolki z Graph API
+uv run vra analyze --facebook <VIDEO_ID> --file reel.mp4
+```
+
+Odczyt wykresu robi Claude (ta sama subskrypcja co diagnozy) i zapisuje go w `data/<id>/curve_image.json`; ponowne uruchomienie nie czyta obrazka drugi raz (`--force` wymusza). Odczyt jest sprawdzany: start ok. 100%, brak wzrostów ponad 3 pp, średni czas z pola pod krzywą zgodny z podanym (±25%). Ostrzeżenia pojawiają się w konsoli i w raporcie, a w rozwijanej sekcji raportu odczytana krzywa jest nałożona na screenshot.
+
+Token Meta (`META_ACCESS_TOKEN` w `.env`) to token strony / konta firmowego z uprawnieniami `read_insights`, `pages_read_engagement` i `instagram_manage_insights`. Wersja Graph API: `META_GRAPH_VERSION` (domyślnie `v25.0`).
 
 ### Eksport krzywej z YouTube Studio
 

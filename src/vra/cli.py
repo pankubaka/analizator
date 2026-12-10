@@ -87,9 +87,18 @@ def analyze(
     youtube: Annotated[
         str | None, typer.Option("--youtube", help="ID filmu YouTube (krzywa i metadane z API).")
     ] = None,
-    facebook: Annotated[str | None, typer.Option("--facebook", help="ID wideo na Facebooku.")] = None,
+    facebook: Annotated[
+        str | None, typer.Option("--facebook", help="ID wideo/rolki na Facebooku (krzywa z Graph API).")
+    ] = None,
     curve_image: Annotated[
-        Path | None, typer.Option("--curve-image", help="Screenshot wykresu retencji (Instagram).")
+        Path | None, typer.Option("--curve-image", help="Screenshot wykresu retencji (np. z Instagrama).")
+    ] = None,
+    instagram: Annotated[
+        str | None, typer.Option("--instagram", help="ID rolki na Instagramie (metryki z Graph API).")
+    ] = None,
+    avg_watch_time: Annotated[
+        str | None,
+        typer.Option("--avg-watch-time", help="Średni czas oglądania z aplikacji (np. 12.4 albo 0:12)."),
     ] = None,
     platform: Annotated[
         Platform, typer.Option("--platform", "-p", help="Platforma materiału.")
@@ -116,16 +125,16 @@ def analyze(
     ] = False,
     no_llm: Annotated[bool, typer.Option("--no-llm", help="Bez diagnoz AI (sam raport z danymi).")] = False,
     force: Annotated[bool, typer.Option("--force", help="Przelicz wszystko mimo cache.")] = False,
+    open_report: Annotated[
+        bool | None,
+        typer.Option("--open/--no-open", help="Otwórz raport w przeglądarce (domyślnie VRA_OPEN_REPORTS)."),
+    ] = None,
 ) -> None:
     """Analizuj materiał: krzywa + indeks mediów + zdarzenia + diagnoza AI + raport HTML."""
-    if facebook:
-        _not_yet("--facebook", "Etap 3")
-    if curve_image:
-        _not_yet("--curve-image", "Etap 3")
-    if file is None and curve_file is None and youtube is None:
-        raise typer.BadParameter("Podaj --file, --curve-file i/lub --youtube.")
+    if file is None and not any((curve_file, youtube, facebook, curve_image)):
+        raise typer.BadParameter("Podaj --file, --curve-file, --curve-image, --youtube i/lub --facebook.")
 
-    from vra.pipeline import STEPS, run_offline
+    from vra.pipeline import STEPS, run_offline, slugify
 
     settings = get_settings()
     skip_set = set(skip or [])
@@ -157,6 +166,55 @@ def analyze(
             typer.secho(str(e), fg=typer.colors.RED, err=True)
             raise typer.Exit(code=1) from e
 
+    metrics: dict[str, float] = {}
+    external_id = youtube
+    if facebook:
+        from vra.sources import facebook as fb
+        from vra.sources.meta import MetaAPIError
+
+        platform, external_id = Platform.facebook, facebook
+        try:
+            fmeta = fb.fetch_meta(settings.meta_access_token, facebook, settings.meta_graph_version)
+            title = title or fmeta.title
+            published_at = fmeta.created_time
+            if curve_file is None and curve_image is None:
+                curve = fb.fetch_curve(settings.meta_access_token, fmeta, settings.meta_graph_version)
+                typer.echo(f"Facebook: krzywa {len(curve.t)} punktów")
+        except (MetaAPIError, ValueError) as e:
+            if curve_file is None and curve_image is None:
+                typer.secho(str(e), fg=typer.colors.RED, err=True)
+                raise typer.Exit(code=1) from e
+            typer.secho(f"Facebook: {e}", fg=typer.colors.YELLOW, err=True)
+    if instagram:
+        from vra.sources import instagram as ig
+        from vra.sources.meta import MetaAPIError
+
+        platform, external_id = Platform.instagram, external_id or instagram
+        try:
+            metrics.update(
+                ig.fetch_reel_metrics(settings.meta_access_token, instagram, settings.meta_graph_version)
+            )
+            typer.echo("Instagram: " + ", ".join(f"{k}={v:g}" for k, v in metrics.items()))
+        except MetaAPIError as e:
+            typer.secho(f"Instagram: {e} Pomijam metryki.", fg=typer.colors.YELLOW, err=True)
+    if curve_image:
+        from vra.sources.curve_from_image import parse_watch_time
+
+        if platform == Platform.other:
+            platform = Platform.instagram
+        reported = parse_watch_time(avg_watch_time) or metrics.get("ig_reels_avg_watch_time_s")
+        if reported:
+            metrics["avg_watch_time_s"] = reported
+        curve = _curve_from_image(
+            settings,
+            curve_image,
+            video=file,
+            analysis_id=analysis_id or slugify((file or curve_image).stem),
+            duration=duration,
+            reported_avg_s=reported,
+            force=force,
+        )
+
     result = run_offline(
         settings,
         video=file,
@@ -164,13 +222,14 @@ def analyze(
         curve=curve,
         platform=platform,
         fmt=fmt,
-        analysis_id=analysis_id or youtube,
+        analysis_id=analysis_id or (slugify((file or curve_image).stem) if curve_image else external_id),
         duration=duration,
         force=force,
         skip=skip_set,
         title=title,
-        external_id=youtube,
+        external_id=external_id,
         published_at=published_at,
+        metrics=metrics,
         profile_name=profile_dict.get("name", profile) if profile_dict else None,
         log=typer.echo,
     )
@@ -191,7 +250,87 @@ def analyze(
         typer.echo(f"  {e.id:<11} {_mmss(e.t_start)}-{_mmss(e.t_end)}  {-e.loss_pp:+.1f} p.p.")
 
     diagnoses = _diagnose(settings, result, profile_dict, dry_run=dry_run, no_llm=no_llm, force=force)
-    _finish(settings, result.dir, diagnoses)
+    _finish(settings, result.dir, diagnoses, open_report=False if dry_run else open_report)
+
+
+def _llm_client(settings):
+    """(client, parallel workers) for the configured backend, or None with a printed reason."""
+    from vra.analysis import llm
+
+    if settings.llm_backend == "claude-code":
+        if shutil.which(settings.claude_bin) is None:
+            typer.secho(
+                f"Nie znaleziono `{settings.claude_bin}` (Claude Code).", fg=typer.colors.YELLOW, err=True
+            )
+            return None
+        return llm.ClaudeCodeClient(settings.claude_bin), 3
+    if not _has_anthropic_credentials(settings.anthropic_api_key):
+        typer.secho("Brak ANTHROPIC_API_KEY w .env.", fg=typer.colors.YELLOW, err=True)
+        return None
+    return llm.make_client(settings.anthropic_api_key), 4
+
+
+def _curve_from_image(
+    settings,
+    image: Path,
+    *,
+    video: Path | None,
+    analysis_id: str,
+    duration: float | None,
+    reported_avg_s: float | None,
+    force: bool,
+):
+    """Read (or reuse) the curve from a screenshot; stores curve_image.json + the image copy."""
+    from vra.analysis import llm
+    from vra.sources import curve_from_image as cfi
+
+    if not image.exists():
+        raise typer.BadParameter(f"Nie ma pliku {image}.")
+    out = settings.analysis_dir(analysis_id)
+    record_path = out / "curve_image.json"
+    record = None
+    if record_path.exists() and not force:
+        record = cfi.ImageCurveRecord.model_validate_json(record_path.read_text(encoding="utf-8"))
+        typer.echo("  ↺ curve_image.json (cache)")
+    if record is None:
+        made = _llm_client(settings)
+        if made is None:
+            typer.secho("Odczyt krzywej ze screenshota wymaga modelu.", fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1)
+        try:
+            name = cfi.store_image(image, out)
+        except ValueError as e:
+            raise typer.BadParameter(str(e)) from e
+        typer.echo(f"Odczyt krzywej ze screenshota ({settings.model})…")
+        try:
+            reading, usage = cfi.read_curve_image(made[0], out / name, model=settings.model)
+        except llm.LLMError as e:
+            typer.secho(str(e), fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1) from e
+        record = cfi.ImageCurveRecord(
+            image=name,
+            model=settings.model,
+            reading=reading,
+            check=cfi.CurveCheck(ok=True, warnings=[], start_pct=0),
+            usage=usage,
+        )
+
+    if video is not None:
+        from vra.media.probe import probe
+
+        duration = probe(video).duration
+    duration = duration or record.reading.duration_s
+    if not duration:
+        raise typer.BadParameter("Nie znam długości rolki: podaj --file albo --duration.")
+    curve = cfi.reading_to_curve(record.reading, duration, f"image:{image.name}")
+    reported = reported_avg_s or record.reading.avg_watch_time_s
+    record.check = cfi.check_curve(curve, reported)
+    out.mkdir(parents=True, exist_ok=True)
+    record_path.write_text(record.model_dump_json(indent=2), encoding="utf-8")
+    typer.echo(f"  ✓ krzywa ze screenshota: {len(curve.t)} punktów, start {record.check.start_pct:.0f}%")
+    for w in record.check.warnings:
+        typer.secho(f"  ⚠ {w}", fg=typer.colors.YELLOW)
+    return curve
 
 
 def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, force: bool):
@@ -208,6 +347,7 @@ def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, fo
         format=m.format.value,
         duration=m.duration,
         profile=profile_dict,
+        metrics=m.metrics,
     )
     profile = PROFILES[m.format]
     existing = diagnose.load_diagnoses(out, settings.model)
@@ -234,24 +374,11 @@ def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, fo
             typer.echo(f"  {eid:<11} {n:>2} klatek  ~{tok:,} tok.")
         typer.echo("--dry-run: bez wywołań modelu.")
         return existing if existing.entries else None
-    if settings.llm_backend == "claude-code":
-        if shutil.which(settings.claude_bin) is None:
-            typer.secho(
-                f"Nie znaleziono `{settings.claude_bin}` (Claude Code), pomijam diagnozę AI.",
-                fg=typer.colors.YELLOW,
-                err=True,
-            )
-            return existing if existing.entries else None
-        client, workers = llm.ClaudeCodeClient(settings.claude_bin), 3
-    elif not _has_anthropic_credentials(settings.anthropic_api_key):
-        typer.secho(
-            "Brak ANTHROPIC_API_KEY w .env, pomijam diagnozę AI (raport powstanie bez niej).",
-            fg=typer.colors.YELLOW,
-            err=True,
-        )
+    made = _llm_client(settings)
+    if made is None:
+        typer.secho("Pomijam diagnozę AI (raport powstanie bez niej).", fg=typer.colors.YELLOW, err=True)
         return existing if existing.entries else None
-    else:
-        client, workers = llm.make_client(settings.anthropic_api_key), 4
+    client, workers = made
     try:
         return diagnose.run_diagnosis(
             out,
@@ -270,9 +397,16 @@ def _diagnose(settings, result, profile_dict, *, dry_run: bool, no_llm: bool, fo
         return diagnose.load_diagnoses(out, settings.model)
 
 
-def _finish(settings, out: Path, diagnoses) -> None:
+def _open_in_browser(path: Path) -> None:
+    import webbrowser
+
+    webbrowser.open(path.resolve().as_uri())
+
+
+def _finish(settings, out: Path, diagnoses, *, open_report: bool | None = None) -> None:
     import json
 
+    from vra.report.index import build_index
     from vra.report.render import render_report
     from vra.storage import db
 
@@ -298,6 +432,7 @@ def _finish(settings, out: Path, diagnoses) -> None:
             "average_retention": events["average_retention"],
             "hook_loss_pp": events["hook"]["loss_pp"],
             **{f"retention_{k}": v for k, v in events["hook"]["checkpoints"].items()},
+            **manifest.get("metrics", {}),
         },
         events=events["events"],
         diagnoses=diagnoses.model_dump(mode="json") if diagnoses else None,
@@ -306,7 +441,11 @@ def _finish(settings, out: Path, diagnoses) -> None:
     path = render_report(out, manifest, diagnoses)
     if diagnoses and diagnoses.entries and diagnoses.backend == "api":
         typer.echo(f"Koszt diagnoz łącznie: ${diagnoses.total.cost_usd:.4f}")
+    index = build_index(settings.data_dir)
     typer.secho(f"\nRaport: {path.resolve()}", fg=typer.colors.GREEN)
+    typer.echo(f"Wszystkie raporty: {index.resolve()}")
+    if settings.open_reports if open_report is None else open_report:
+        _open_in_browser(path)
 
 
 def _mmss(t: float) -> str:
@@ -315,7 +454,12 @@ def _mmss(t: float) -> str:
 
 
 @app.command()
-def report(analysis_id: str) -> None:
+def report(
+    analysis_id: str,
+    open_report: Annotated[
+        bool | None, typer.Option("--open/--no-open", help="Otwórz raport w przeglądarce.")
+    ] = None,
+) -> None:
     """(Re)generuj raport HTML dla zapisanej analizy."""
     from vra.analysis.diagnose import load_diagnoses
 
@@ -324,7 +468,25 @@ def report(analysis_id: str) -> None:
     if not (out / "events.json").exists():
         raise typer.BadParameter(f"Brak analizy z krzywą w {out}.")
     d = load_diagnoses(out, settings.model)
-    _finish(settings, out, d if d.entries else None)
+    _finish(settings, out, d if d.entries else None, open_report=open_report)
+
+
+@app.command("open")
+def open_cmd(
+    analysis_id: Annotated[str | None, typer.Argument(help="Bez ID: lista wszystkich raportów.")] = None,
+) -> None:
+    """Otwórz w przeglądarce listę raportów albo raport jednej analizy."""
+    from vra.report.index import build_index
+
+    settings = get_settings()
+    index = build_index(settings.data_dir)
+    if analysis_id is None:
+        _open_in_browser(index)
+        return
+    path = settings.analysis_dir(analysis_id) / "report.html"
+    if not path.exists():
+        raise typer.BadParameter(f"Nie ma raportu {path}. Wygeneruj go: vra report {analysis_id}")
+    _open_in_browser(path)
 
 
 @app.command()
