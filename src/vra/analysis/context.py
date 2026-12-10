@@ -26,6 +26,18 @@ class VideoMeta(BaseModel):
     format: str
     duration: float
     profile: dict | None = None
+    metrics: dict[str, float] = {}
+
+
+METRIC_LABELS = {
+    "views": "wyświetlenia",
+    "reach": "zasięg",
+    "saved": "zapisania",
+    "shares": "udostępnienia",
+    "ig_reels_avg_watch_time_s": "średni czas oglądania (s)",
+    "avg_watch_time_s": "średni czas oglądania (s)",
+    "ig_reels_video_view_total_time_s": "łączny czas oglądania (s)",
+}
 
 
 class FrameRef(BaseModel):
@@ -198,6 +210,11 @@ def render_context_text(ctx: EventContext, meta: VideoMeta, plateaus: list[str])
         f"Tytuł: {meta.title or 'brak'}",
         f"Platforma: {meta.platform}, format: {meta.format}, długość: {mmss(meta.duration)}",
     ]
+    if meta.metrics:
+        lines.append(
+            "Metryki platformy: "
+            + ", ".join(f"{METRIC_LABELS.get(k, k)}: {v:g}" for k, v in meta.metrics.items())
+        )
     if meta.profile:
         lines.append("Profil kanału:")
         lines += [f"- {k}: {v}" for k, v in meta.profile.items() if k != "name"]

@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     meta_access_token: str = Field("", validation_alias=_env("META_ACCESS_TOKEN"))
     meta_ig_user_id: str = Field("", validation_alias=_env("META_IG_USER_ID"))
     meta_page_id: str = Field("", validation_alias=_env("META_PAGE_ID"))
+    meta_graph_version: str = Field("v25.0", validation_alias=_env("META_GRAPH_VERSION"))
 
     # OCR runs on every n-th index frame (1 = all frames)
     ocr_stride: int = Field(1, ge=1, validation_alias=_env("VRA_OCR_STRIDE"))

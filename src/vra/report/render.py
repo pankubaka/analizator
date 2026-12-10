@@ -135,6 +135,19 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
 
     usage = diagnoses.total if diagnoses else None
     avg_watch_s = det.average_retention * det.duration
+    curve_img = None
+    if (out / "curve_image.json").exists():
+        from vra.sources.curve_from_image import ImageCurveRecord, overlay_points
+
+        rec = ImageCurveRecord.model_validate_json((out / "curve_image.json").read_text(encoding="utf-8"))
+        curve_img = {
+            "image": rec.image,
+            "points": overlay_points(rec.reading),
+            "warnings": rec.check.warnings,
+            "check": rec.check,
+            "notes": rec.reading.notes,
+        }
+    metrics = manifest.get("metrics") or {}
     html = (
         _env()
         .get_template("report.html.j2")
@@ -149,6 +162,8 @@ def render_report(out: Path, manifest: dict, diagnoses: Diagnoses | None) -> Pat
             model=diagnoses.model if diagnoses else None,
             backend=diagnoses.backend if diagnoses else None,
             avg_watch_s=avg_watch_s,
+            curve_img=curve_img,
+            metrics=metrics,
             confidence=CONFIDENCE_LABELS,
         )
     )
