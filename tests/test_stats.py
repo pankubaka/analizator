@@ -128,3 +128,9 @@ def test_style_parsing(tmp_path):
     f.write_text("wyświetlenia: 10 tys.\nstyl: inspiracyjna\n")
     assert st.read_style(f) == "inspirational"
     assert st.parse_stats_file(f) == {"views": 10_000}
+
+
+def test_format_times():
+    assert st.format_value("avg_watch_time_s", 194) == "3:14"
+    assert st.format_value("avg_watch_time_s", 9.4) == "9,4 s"
+    assert st.format_value("total_watch_time_s", 507300) == "141 h"

@@ -27,8 +27,8 @@ STAT_LABELS: dict[str, str] = {
     "reposts": "reposty",
     "follows": "nowi obserwujący",
     "interactions": "interakcje",
-    "avg_watch_time_s": "średni czas oglądania (s)",
-    "total_watch_time_s": "łączny czas oglądania (s)",
+    "avg_watch_time_s": "średni czas oglądania",
+    "total_watch_time_s": "łączny czas oglądania",
     "skip_rate": "współczynnik pominięć",
     "completion_rate": "obejrzane w całości",
 }
@@ -217,6 +217,10 @@ def format_value(name: str, value: float) -> str:
     if name in PERCENT_STATS:
         return f"{value * 100:.1f}%".replace(".", ",")
     if name.endswith("_s"):
+        if value >= 3600:
+            return f"{value / 3600:,.0f} h".replace(",", " ")
+        if value >= 60:
+            return f"{int(value // 60)}:{int(value % 60):02d}"
         return f"{value:.1f} s".replace(".", ",")
     if value >= 1e6:
         return f"{value / 1e6:.1f} mln".replace(".", ",")
