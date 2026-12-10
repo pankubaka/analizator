@@ -51,6 +51,7 @@ def _instance(schema):
             tags=["slow_pace"],
         )
     return SummaryDiagnosis(
+        content_style="talking_head",
         headline="Za długi wstęp",
         tldr=["Wstęp za długi", "Gameplay działa", "Za długie ujęcia"],
         quick_fixes=[QuickFix(when="00:00–00:30", action="Zacznij od gameplayu")],
@@ -275,7 +276,8 @@ else:
     hyp = [{"cause": "c", "confidence": "low", "evidence": ["00:01 x"]}]
     if "key_findings" in props:
         fix = {"what": "w", "where": "00:10", "why": "y"}
-        data = {"headline": "h", "tldr": ["a"], "quick_fixes": [{"when": "00:10", "action": "x"}],
+        data = {"content_style": "gameplay", "headline": "h", "tldr": ["a"],
+                "quick_fixes": [{"when": "00:10", "action": "x"}],
                 "event_notes": [], "key_findings": ["a", "b", "c"], "priority_fixes": [fix]}
     elif "promise" in props:
         data = {"promise": "p", "first_frame": "f", "first_sentence": "s", "pace": "t", "hypotheses": hyp,

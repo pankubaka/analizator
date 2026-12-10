@@ -28,6 +28,12 @@
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
   .kpi b { display: block; font-size: 22px; }
   .kpi span { color: var(--muted); font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: -8px 0 16px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .stat b { display: block; font-size: 16px; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  .stat i { font-style: normal; font-size: 11px; }
+  .good { color: var(--spike); } .bad { color: var(--drop); }
   .panel, .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
   .card { margin: 14px 0; scroll-margin-top: 16px; }
   .card:target { outline: 2px solid var(--fg); }
@@ -62,6 +68,7 @@
   .points { margin: 0 0 6px; padding-left: 20px; }
   .points li { margin: 4px 0; }
   .tldr h3 { margin: 14px 0 6px; }
+  .alt li { margin: 8px 0; }
   .quick { margin: 0; padding-left: 20px; }
   .quick li { margin: 6px 0; }
   .when { display: inline-block; min-width: 96px; margin-right: 8px; font-variant-numeric: tabular-nums;
@@ -101,10 +108,15 @@
     {% endfor %}
     <div class="kpi"><b>{{ det.average_retention | pct }}</b><span>średni % obejrzenia</span></div>
     <div class="kpi"><b>{{ avg_watch_s | mmss }}</b><span>średni czas oglądania{% if curve_img %} (z krzywej){% endif %}</span></div>
-    {% if metrics.views %}<div class="kpi"><b>{{ "{:,}".format(metrics.views | int).replace(",", " ") }}</b><span>wyświetlenia</span></div>{% endif %}
-    {% set reported = metrics.avg_watch_time_s or metrics.ig_reels_avg_watch_time_s %}
-    {% if reported %}<div class="kpi"><b>{{ "%.1f" | format(reported) }} s</b><span>średni czas wg platformy</span></div>{% endif %}
   </div>
+  {% if stats_rows %}
+  <div class="stats">
+    {% for r in stats_rows %}
+    <div class="stat"><b>{{ r.value }}{% if r.vs == "higher" %} <i class="{{ 'bad' if r.name == 'skip_rate' else 'good' }}" title="wyżej niż zwykle">▲</i>{% elif r.vs == "lower" %} <i class="{{ 'good' if r.name == 'skip_rate' else 'bad' }}" title="niżej niż zwykle">▼</i>{% endif %}</b><span>{{ r.label }}</span></div>
+    {% endfor %}
+  </div>
+  {% if stats_rows | selectattr("vs") | list %}<div class="muted hint">▲▼ porównanie z Twoimi typowymi materiałami według platformy (zielone dobrze, czerwone źle).</div>{% endif %}
+  {% endif %}
 
   <div class="panel">
     <svg viewBox="0 0 {{ chart.width }} {{ chart.height }}" role="img" aria-label="Krzywa retencji">
@@ -152,6 +164,10 @@
     {% if summary.quick_fixes %}
     <h3>Co poprawić</h3>
     <ol class="quick">{% for q in summary.quick_fixes %}<li><span class="when">{{ q.when }}</span>{{ q.action }}</li>{% endfor %}</ol>
+    {% if hook and hook.diagnosis and hook.diagnosis.alternative_hooks %}
+    <h3>Inne otwarcia</h3>
+    <ol class="quick">{% for a in hook.diagnosis.alternative_hooks[:3] %}<li>{{ a.hook }}{% if a.from_base %} <span class="tag">z bazy</span>{% endif %}</li>{% endfor %}</ol>
+    {% endif %}
     {% endif %}
   </div>
   {% endif %}
@@ -201,6 +217,10 @@
         <p><b>Obietnica:</b> {{ d.promise }}<br><b>Pierwszy kadr:</b> {{ d.first_frame }}<br>
            <b>Pierwsze zdanie:</b> {{ d.first_sentence }}<br><b>Tempo:</b> {{ d.pace }}</p>
         {{ hypotheses(d) }}
+        {% if d.alternative_hooks %}
+        <h3 style="margin-top:14px">Alternatywne otwarcia</h3>
+        <ol class="alt">{% for a in d.alternative_hooks %}<li>{{ a.hook }}{% if a.from_base %} <span class="tag">z Twojej bazy</span>{% endif %}<div class="muted">{{ a.why }}</div></li>{% endfor %}</ol>
+        {% endif %}
       {% elif hook.warning %}<p class="warn">Diagnoza nieudana: {{ hook.warning }}</p>
       {% else %}<p class="muted">Brak diagnozy AI.</p>{% endif %}
     </div>

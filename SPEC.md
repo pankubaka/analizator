@@ -23,7 +23,7 @@ A po kilkunastu materiałach: **jakie wzorce** powtarzają się między filmami.
 | YouTube | ✅ ~100 punktów | YouTube Analytics API v2 `reports.query`: `dimensions=elapsedVideoTimeRatio`, `metrics=audienceWatchRatio,relativeRetentionPerformance`, `filters=video==ID` | OAuth, scope `yt-analytics.readonly` + `youtube.readonly`. Dodatkowo z Data API: tytuł, długość, data publikacji. Opcjonalnie filtr `audienceType` (organic vs. reklama). |
 | Facebook Reels | ✅ | Graph API `/{video-id}/video_insights`, metryka grafu retencji | Token strony. Przydatne też dla rolek IG crosspostowanych na FB. |
 | Instagram Reels | ❌ w API | Screenshot wykresu z aplikacji → `curve_from_image.py` (Claude vision odczytuje osie i punkty, zwraca JSON) | Z API bierzemy metryki zbiorcze (`ig_reels_avg_watch_time`, views, reach, saves, shares) do kontekstu i do kontroli spójności odczytu. |
-| TikTok | ❓ | Do zweryfikowania na etapie 4 | Fallback: screenshot jak IG. |
+| TikTok | ❌ w API | Screenshot wykresu z aplikacji → `curve_from_image.py`, jak IG | Sprawdzone w etapie 4: Display/Business API dają tylko progi (2 s, 6 s, 25/50/100%), bez krzywej. |
 
 **Plik wideo**: zawsze lokalny (`--file`), najlepiej master z montażu. Opcjonalnie dla własnych filmów YT: pobranie przez yt-dlp (`--download`), tylko jeśli brak pliku.
 

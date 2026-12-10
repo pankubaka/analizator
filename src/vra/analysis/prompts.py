@@ -35,6 +35,35 @@ TAGS: tuple[str, ...] = (
     "external_factor",  # cause outside the material (e.g. traffic source)
 )
 
+# Polish names for reports and cross-video prompts.
+TAG_LABELS: dict[str, str] = {
+    "static_shot": "długie ujęcie bez cięć",
+    "long_explanation": "długie tłumaczenie",
+    "slow_pace": "spadek tempa",
+    "repetition": "powtórzenie",
+    "off_topic": "dygresja",
+    "broken_promise": "niespełniona obietnica",
+    "delayed_payoff": "odwlekana puenta",
+    "payoff_delivered": "obietnica spełniona",
+    "cta_engagement": "prośba o łapkę/sub",
+    "sponsor": "sponsor",
+    "self_promo": "autopromocja",
+    "intro_outro": "intro/outro",
+    "topic_change": "zmiana tematu",
+    "visual_change": "zmiana obrazu",
+    "gameplay": "gameplay",
+    "talking_head": "gadająca głowa",
+    "on_screen_text": "tekst na ekranie",
+    "humor": "humor",
+    "strong_opinion": "mocna opinia",
+    "key_information": "kluczowa informacja",
+    "audio_dip": "cisza/słaby dźwięk",
+    "audio_jump": "skok głośności",
+    "music": "sama muzyka",
+    "natural_decay": "naturalny odpływ",
+    "external_factor": "czynnik zewnętrzny",
+}
+
 Tag = Literal[TAGS]  # type: ignore[valid-type]
 Confidence = Literal["low", "medium", "high"]
 
@@ -56,6 +85,12 @@ class EventDiagnosis(BaseModel):
     tags: list[Tag]
 
 
+class AltHook(BaseModel):
+    hook: str = Field(description="Gotowe otwarcie: co widać i co pada w pierwszych 1–3 s.")
+    why: str = Field(description="Dlaczego zatrzyma widza w tym materiale, jedno zdanie.")
+    from_base: bool = Field(description="True, jeśli to schemat z bazy hooków twórcy.")
+
+
 class HookDiagnosis(BaseModel):
     promise: str = Field(description="Co obiecuje tytuł i początek filmu.")
     first_frame: str = Field(description="Ocena pierwszego kadru.")
@@ -65,6 +100,9 @@ class HookDiagnosis(BaseModel):
     fix_this_video: str
     fix_next_time: str
     tags: list[Tag]
+    alternative_hooks: list[AltHook] = Field(
+        default_factory=list, description="Trzy alternatywne otwarcia dla tego materiału."
+    )
 
 
 class PriorityFix(BaseModel):
@@ -83,7 +121,47 @@ class EventNote(BaseModel):
     note: str = Field(description="Jedno zdanie, maksymalnie 12 słów: co tu się dzieje i dlaczego.")
 
 
+STYLES: dict[str, str] = {
+    "talking_head": "gadająca głowa / komentarz do kamery",
+    "gameplay": "gameplay z komentarzem",
+    "review": "recenzja / opinia",
+    "skit": "scenka / żart",
+    "inspirational": "inspiracyjna na muzyce z trendu",
+    "tutorial": "poradnik",
+    "unboxing": "unboxing / pokaz sprzętu",
+    "other": "inny",
+}
+Style = Literal[tuple(STYLES)]  # type: ignore[valid-type]
+STYLE_WORDS = {
+    "gadajaca": "talking_head", "glowa": "talking_head", "talking": "talking_head",
+    "gameplay": "gameplay", "recenzja": "review", "opinia": "review", "review": "review",
+    "scenka": "skit", "zart": "skit", "skit": "skit", "humor": "skit",
+    "inspiracyjna": "inspirational", "inspiracja": "inspirational", "inspirational": "inspirational",
+    "trend": "inspirational", "muzyka": "inspirational",
+    "poradnik": "tutorial", "tutorial": "tutorial", "unboxing": "unboxing", "sprzet": "unboxing",
+    "inny": "other", "other": "other",
+}  # fmt: skip
+
+
+def parse_style(text: str) -> str | None:
+    """'inspiracyjna na muzyce z trendu' -> 'inspirational'; exact keys pass through."""
+    import unicodedata
+
+    raw = text.strip().lower().replace("ł", "l")
+    raw = unicodedata.normalize("NFKD", raw).encode("ascii", "ignore").decode()
+    if raw in STYLES:
+        return raw
+    for word in raw.replace("/", " ").replace(",", " ").split():
+        if word in STYLE_WORDS:
+            return STYLE_WORDS[word]
+    return None
+
+
 class SummaryDiagnosis(BaseModel):
+    content_style: Style = Field(
+        description="Styl materiału: na czym opiera się jego oglądanie (mowa do kamery, gameplay, "
+        "scenka, montaż na muzyce z trendu z tekstem na ekranie itd.)."
+    )
     headline: str = Field(description="Najważniejszy wniosek o filmie, jedno zdanie, maksymalnie 20 słów.")
     tldr: list[str] = Field(description="Trzy kluczowe wnioski, każdy maksymalnie 15 słów.")
     quick_fixes: list[QuickFix] = Field(description="Trzy najważniejsze poprawki, od największego zysku.")
@@ -134,7 +212,17 @@ EVENT_TASK = {
 HOOK_TASK = """\
 To jest HOOK, czyli początek filmu. Oceń obietnicę (tytuł vs. to, co widz dostaje na początku), \
 pierwszy kadr, pierwsze zdanie i tempo. Wyjaśnij, skąd bierze się odpływ w tym fragmencie, \
-i zaproponuj lepszy początek."""
+i zaproponuj lepszy początek.
+W alternative_hooks podaj trzy konkretne alternatywne otwarcia dla tego materiału, \
+z materiału, który już jest nagrany, albo z łatwą dokrętką."""
+
+HOOK_BASE_TASK = """\
+Twórca ma własną bazę sprawdzonych hooków (poniżej). W alternative_hooks najpierw dopasuj \
+do tego materiału 2–3 schematy z bazy (from_base: true), przepisane konkretnie pod jego treść; \
+dopiero gdy nic z bazy nie pasuje, zaproponuj własny (from_base: false).
+
+Baza hooków twórcy:
+{hooks}"""
 
 SUMMARY_TASK = """\
 Na podstawie metryk i diagnoz poszczególnych zdarzeń napisz podsumowanie w dwóch warstwach.
@@ -145,5 +233,7 @@ wyliczania dowodów. Trzymaj się limitów słów.
 
 Warstwa pełna (po rozwinięciu): key_findings z dowodami oraz priority_fixes, najpierw te, \
 które dadzą najwięcej retencji.
+
+content_style: wybierz styl, który najlepiej opisuje materiał jako całość.
 
 Nie wymyślaj nowych faktów, opieraj się na diagnozach."""

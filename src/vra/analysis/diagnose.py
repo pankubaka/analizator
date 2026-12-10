@@ -26,6 +26,7 @@ from vra.analysis.context import (
 )
 from vra.analysis.prompts import (
     EVENT_TASK,
+    HOOK_BASE_TASK,
     HOOK_TASK,
     SUMMARY_TASK,
     SYSTEM_PROMPT,
@@ -50,6 +51,22 @@ class DiagnosisEntry(BaseModel):
     model: str
     usage: llm.Usage
     created_at: str
+    inputs_key: str | None = None  # hook only: hash of the hook base it was made with
+
+
+def hooks_key(hooks: str | None) -> str:
+    import hashlib
+
+    return hashlib.sha256((hooks or "").encode()).hexdigest()[:12]
+
+
+def is_fresh(entry: DiagnosisEntry | None, kind: str, meta: VideoMeta) -> bool:
+    """A cached diagnosis is reused unless it is a hook made without the current hook base."""
+    if entry is None or entry.result is None:
+        return False
+    if kind == "hook":
+        return "alternative_hooks" in entry.result and entry.inputs_key == hooks_key(meta.hooks)
+    return True
 
 
 class Diagnoses(BaseModel):
@@ -106,6 +123,8 @@ def save_diagnoses(out: Path, d: Diagnoses) -> None:
 
 def _request(out: Path, ctx: EventContext, meta: VideoMeta, plateaus: list[str]) -> list[dict]:
     task = HOOK_TASK if ctx.event.kind == "hook" else EVENT_TASK[ctx.event.kind]
+    if ctx.event.kind == "hook" and meta.hooks:
+        task += "\n\n" + HOOK_BASE_TASK.format(hooks=meta.hooks)
     frames = [(f"Klatka {mmss(f.t)} ({f.t:.1f} s):", out / f.path) for f in ctx.frames]
     return llm.build_content(render_context_text(ctx, meta, plateaus), frames, task)
 
@@ -182,7 +201,7 @@ def run_diagnosis(
 
     todo = []
     for ctx in contexts(art, profile):
-        if ctx.event.id in d.entries and d.entries[ctx.event.id].result is not None:
+        if is_fresh(d.entries.get(ctx.event.id), ctx.event.kind, meta):
             log(f"  ↺ diagnoza {ctx.event.id} (cache)")
         else:
             todo.append(ctx)
@@ -209,6 +228,7 @@ def run_diagnosis(
             model=res.model,
             usage=res.usage,
             created_at=now(),
+            inputs_key=hooks_key(meta.hooks) if ctx.event.kind == "hook" else None,
         )
 
     # Calls are independent; a few in parallel, each saved as soon as it is done.

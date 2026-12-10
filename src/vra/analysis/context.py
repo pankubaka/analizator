@@ -27,6 +27,7 @@ class VideoMeta(BaseModel):
     duration: float
     profile: dict | None = None
     metrics: dict[str, float] = {}
+    hooks: str | None = None  # the creator's hook base (free text), used for the hook only
 
 
 METRIC_LABELS = {
@@ -211,10 +212,9 @@ def render_context_text(ctx: EventContext, meta: VideoMeta, plateaus: list[str])
         f"Platforma: {meta.platform}, format: {meta.format}, długość: {mmss(meta.duration)}",
     ]
     if meta.metrics:
-        lines.append(
-            "Metryki platformy: "
-            + ", ".join(f"{METRIC_LABELS.get(k, k)}: {v:g}" for k, v in meta.metrics.items())
-        )
+        from vra.sources.stats import describe
+
+        lines.append("Statystyki materiału: " + describe(meta.metrics))
     if meta.profile:
         lines.append("Profil kanału:")
         lines += [f"- {k}: {v}" for k, v in meta.profile.items() if k != "name"]

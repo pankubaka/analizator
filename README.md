@@ -45,6 +45,37 @@ uv run vra report <analysis_id>
 
 Raport: `data/<id>/report.html` otwiera się sam w przeglądarce po analizie (`--no-open` albo `VRA_OPEN_REPORTS=0` to wyłącza; działa offline, miniatury z katalogu `frames/` obok). Lista wszystkich analiz jest w `data/index.html` i odświeża się po każdej analizie, więc wystarczy ją raz dodać do zakładek. Z terminala: `uv run vra open` (lista) albo `uv run vra open <id>` (raport). Profil kanału: `--profile kanal-nintendo` (plik `config/profiles/kanal-nintendo.yaml`, wzór w `example.yaml`).
 
+## Wzorce między materiałami i TikTok (Etap 4)
+
+Najprościej: jeden folder na materiał w `data/input/`, w nim plik wideo i screenshot wykresu (albo `Wszystkie.csv`). Nazwa folderu staje się tytułem.
+
+```bash
+uv run vra analyze "data/input/GTA VI Zapomniales" --platform instagram
+```
+
+W folderze mogą być też screenshoty statystyk (Instagram: „Statystyki rolek”, TikTok: analityka filmu, YouTube Studio: przegląd filmu). Analizator sam rozpozna, który screenshot to wykres retencji, a który statystyki. Zamiast screenshotów można dać `stats.txt`:
+
+```
+wyświetlenia: 48,2 tys.
+udostępnienia: 1 012
+współczynnik pominięć: 45,6%
+hit: tak
+```
+
+Dla YouTube'a statystyki pobierają się z API (po `vra auth youtube`). Hit to materiał oznaczony `hit: tak` albo z co najmniej 1,5× medianą wyświetleń na swojej platformie; raport wzorców porównuje hity z resztą.
+
+Plik pobrany z aplikacji zwykle ma doklejoną planszę końcową (logo, przyciemniony kadr); jeśli jest dłuższy niż wykres, analizator sam ją odcina.
+
+```bash
+uv run vra patterns            # statystyki + reguły od AI → data/patterns.html (otwiera się sam)
+uv run vra patterns --show     # dodatkowo statystyki w terminalu
+uv run vra patterns --no-llm   # same statystyki
+# TikTok: krzywa ze screenshota z aplikacji (API TikToka nie podaje krzywej retencji)
+uv run vra analyze --file tiktok.mp4 --curve-image tiktok_retencja.png --platform tiktok
+```
+
+Raport wzorców porównuje zjawiska w spadkach i w momentach, gdzie widzowie zostają, typy hooków, tempo montażu i platformy, a na górze daje do 5 reguł na kolejne materiały. Odświeża się sam po każdej analizie z diagnozą; reguły liczą się od nowa tylko wtedy, gdy doszły nowe dane. Wiarygodne wzorce pojawiają się od ok. 5 materiałów, wcześniej to wczesne sygnały.
+
 ## Instagram i Facebook (Etap 3)
 
 ```bash

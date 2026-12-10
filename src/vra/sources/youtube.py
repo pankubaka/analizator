@@ -27,6 +27,8 @@ class YouTubeMeta(BaseModel):
     duration_s: float
     published_at: str  # ISO date-time
     channel_id: str | None = None
+    stats: dict[str, float] = {}  # views / likes / comments from Data API `statistics`
+    thumbnail_url: str | None = None
 
 
 class YouTubeAuthError(RuntimeError):
@@ -42,17 +44,29 @@ def parse_iso_duration(value: str) -> float:
     return int(d or 0) * 86400 + int(h or 0) * 3600 + int(mi or 0) * 60 + float(s or 0)
 
 
+def _best_thumbnail(thumbs: dict) -> str | None:
+    for size in ("maxres", "standard", "high", "medium", "default"):
+        if thumbs.get(size, {}).get("url"):
+            return thumbs[size]["url"]
+    return None
+
+
 def parse_video_resource(resp: dict, video_id: str) -> YouTubeMeta:
     items = resp.get("items") or []
     if not items:
         raise ValueError(f"film {video_id} nie istnieje albo nie należy do zalogowanego konta")
     it = items[0]
+    raw = it.get("statistics") or {}
+    names = {"viewCount": "views", "likeCount": "likes", "commentCount": "comments"}
+    stats = {names[k]: float(v) for k, v in raw.items() if k in names}
     return YouTubeMeta(
         video_id=video_id,
         title=it["snippet"]["title"],
         duration_s=parse_iso_duration(it["contentDetails"]["duration"]),
         published_at=it["snippet"]["publishedAt"],
         channel_id=it["snippet"].get("channelId"),
+        stats=stats,
+        thumbnail_url=_best_thumbnail(it["snippet"].get("thumbnails") or {}),
     )
 
 
@@ -121,7 +135,7 @@ def fetch_metadata(creds: Any, video_id: str) -> YouTubeMeta:
     from googleapiclient.discovery import build
 
     yt = build("youtube", "v3", credentials=creds, cache_discovery=False)
-    resp = yt.videos().list(part="snippet,contentDetails", id=video_id).execute()
+    resp = yt.videos().list(part="snippet,contentDetails,statistics", id=video_id).execute()
     return parse_video_resource(resp, video_id)
 
 
@@ -145,3 +159,46 @@ def fetch_curve(creds: Any, meta: YouTubeMeta, audience_type: str | None = None)
         .execute()
     )
     return parse_retention_report(resp, meta.duration_s, meta.video_id)
+
+
+STATS_METRICS = {
+    "views": "views",
+    "likes": "likes",
+    "comments": "comments",
+    "shares": "shares",
+    "subscribersGained": "follows",
+    "averageViewDuration": "avg_watch_time_s",
+    "estimatedMinutesWatched": "total_watch_time_s",
+}
+
+
+def parse_stats_report(resp: dict) -> dict[str, float]:
+    """reports.query without dimensions -> canonical stats (minutes -> seconds)."""
+    cols = [h["name"] for h in resp.get("columnHeaders", [])]
+    rows = resp.get("rows") or []
+    if not rows:
+        return {}
+    out: dict[str, float] = {}
+    for col, value in zip(cols, rows[0], strict=False):
+        name = STATS_METRICS.get(col)
+        if name and value is not None:
+            out[name] = float(value) * (60.0 if col == "estimatedMinutesWatched" else 1.0)
+    return out
+
+
+def fetch_stats(creds: Any, meta: YouTubeMeta) -> dict[str, float]:
+    from googleapiclient.discovery import build
+
+    ya = build("youtubeAnalytics", "v2", credentials=creds, cache_discovery=False)
+    resp = (
+        ya.reports()
+        .query(
+            ids="channel==MINE",
+            startDate=meta.published_at[:10],
+            endDate=date.today().isoformat(),
+            metrics=",".join(STATS_METRICS),
+            filters=f"video=={meta.video_id}",
+        )
+        .execute()
+    )
+    return parse_stats_report(resp)

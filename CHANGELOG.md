@@ -1,5 +1,22 @@
 # Changelog
 
+## Etap 4 — Wzorce + TikTok
+
+- `vra patterns` → `data/patterns.html`: zjawiska (tagi) w spadkach vs. w momentach trzymania (wzrosty/plateau) z udziałem i średnią stratą, typ hooka vs. strata w hooku i retencja po 3 s, cięcia na minutę w oknach spadków / trzymania / w całych materiałach, rozbicie na platformy i profile, lista materiałów z linkami do raportów.
+- „Twoje reguły”: do 5 reguł od Claude (subskrypcja) na podstawie zagregowanych liczb, z pewnością i dowodem; poniżej 5 materiałów najwyżej 3 reguły z niską pewnością i uczciwą notką o próbie. Wynik w `patterns.json`, model woła się tylko, gdy statystyki się zmieniły.
+- Po każdej analizie z diagnozą raport wzorców odświeża się sam; lista raportów ma do niego link. `--no-llm` (same statystyki), `--force`, `--show` (statystyki w terminalu).
+- TikTok: oficjalne API (Display / Business) nie udostępnia krzywej retencji, tylko progi (2 s, 6 s, 25/50/100%) i średni czas dla reklamodawców, więc krzywa idzie ze screenshota z aplikacji jak na Instagramie: `--curve-image tiktok.png --platform tiktok`.
+- Polskie nazwy tagów (`TAG_LABELS`) i odmiana liczebników w raportach.
+- Folder na materiał: `vra analyze "data/input/Tytuł"` sam bierze wideo, screenshot (albo CSV/JSON z krzywą), tytuł i ID z nazwy folderu.
+- Statystyki materiału: wyświetlenia, zasięg, polubienia, komentarze, udostępnienia, zapisania, reposty, nowi obserwujący, współczynnik pominięć, obejrzane w całości, czas oglądania, plus wskaźniki na wyświetlenie i porównanie „wyżej/niżej niż zwykle” z Instagrama. Źródła: YouTube Data/Analytics API, screenshoty statystyk w folderze materiału (Claude sam rozpoznaje, który screenshot to wykres retencji, a który statystyki; cache w `screens.json`), `stats.txt` (`wyświetlenia: 12,3 tys.`, `hit: tak`), `--stats-image`, `--stats-file`.
+- Statystyki trafiają do diagnoz, raportu (pasek pod kluczowymi liczbami), listy raportów i wzorców: hit = `hit: tak` albo ≥ 1,5× mediana wyświetleń na platformie; sekcja „Co odróżnia hity od reszty” i reguły ważone hitami.
+- Styl materiału (`content_style` w podsumowaniu: gadająca głowa, gameplay, recenzja, scenka, inspiracyjna na muzyce z trendu, poradnik, unboxing): wzorce grupują po stylu, a reguły mają podany styl i nie przenoszą wzorców jednego stylu na inny. Stare podsumowania liczą się ponownie przy kolejnym `analyze`.
+- Wykres „Retencja w czasie” na stronie wzorców każdej platformy (średnia i po 3 s według daty publikacji). Data: YouTube z API, Instagram ze screenshota (jeśli widać) albo `data: RRRR-MM-DD` w stats.txt.
+- Wzorce osobno dla każdej platformy (`data/patterns-youtube.html`, `patterns-instagram.html`…): statystyki, hity i reguły AI nie mieszają widowni YouTube'a z rolkami. Lista raportów ma filtr platform.
+- Miniaturki na liście raportów (`thumb.jpg`: oficjalna z YouTube'a albo klatka z ~1 s).
+- Baza hooków twórcy (`~/.vra/hooks.md`, `VRA_HOOKS_FILE`): diagnoza hooka daje 3 alternatywne otwarcia, najpierw dopasowane z bazy; zmiana bazy przelicza hook. Liczby udostępnień, repostów i zapisań na liście raportów i we wzorcach.
+- Plansza końcowa w plikach pobranych z Instagrama/TikToka: gdy plik jest wyraźnie dłuższy niż oś wykresu, analizator znajduje moment przyciemnienia (spadek jasności ≥ 30% w okolicy końca osi), analizuje tylko rolkę (`video_trimmed.mp4`) i zapisuje ostrzeżenie w raporcie.
+
 ## Etap 3 — Instagram (screenshot) + Facebook
 
 - `--curve-image`: odczyt krzywej retencji ze screenshota przez Claude vision (backend z `VRA_LLM_BACKEND`, domyślnie subskrypcja), JSON walidowany przez pydantic, cache w `curve_image.json`, kopia obrazka `curve_source.*`; screenshoty HEIC z iPhone'a konwertowane do PNG (sips, poza macOS ffmpeg).

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wzorce retencji</title>
+<style>
+  :root { --bg: #fafaf9; --fg: #1c1917; --muted: #78716c; --card: #ffffff; --line: #e7e5e4;
+          --drop: #dc2626; --spike: #16a34a; --warn: #d97706; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0a09; --fg: #f5f5f4; --muted: #a8a29e; --card: #1c1917; --line: #292524; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 10px; }
+  .muted { color: var(--muted); }
+  .back { display: inline-block; margin-bottom: 10px; font-size: 13px; text-decoration: none; }
+  .back:hover { text-decoration: underline; }
+  .tldr { margin: 20px 0 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+  .headline { font-size: 18px; font-weight: 600; margin: 0 0 10px; }
+  .rules { margin: 0; padding-left: 22px; }
+  .rules li { margin: 10px 0; }
+  .rules .meta { font-size: 13px; color: var(--muted); }
+  .conf { font-size: 12px; border: 1px solid var(--line); border-radius: 99px; padding: 0 8px; color: var(--muted); }
+  .notice { background: var(--card); border: 1px solid var(--warn); border-radius: 12px; padding: 12px 16px; margin: 16px 0; }
+  details.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 8px 0; }
+  details.card > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; gap: 12px; align-items: baseline; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "▸"; margin-left: auto; color: var(--muted); }
+  details.card[open] > summary::after { content: "▾"; }
+  .body { padding: 12px 16px 16px; border-top: 1px solid var(--line); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .down { color: var(--drop); } .up { color: var(--spike); }
+  .hit { border-color: var(--spike); color: var(--spike); }
+  a { color: inherit; }
+  .viz-root { --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666; --series-1: #257de0; --series-2: #f47230; }
+  @media (prefers-color-scheme: dark) { .viz-root { --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c; --series-1: #338ced; --series-2: #e76624; } }
+  .chart { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart .axis { fill: var(--text-secondary); font-size: 11px; }
+  .chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+  .chart .line.s1 { stroke: var(--series-1); } .chart .line.s2 { stroke: var(--series-2); }
+  .chart .dot { stroke: var(--card); stroke-width: 2; } .chart .dot.s1 { fill: var(--series-1); } .chart .dot.s2 { fill: var(--series-2); }
+  .chart .end { fill: var(--text-primary); font-size: 12px; }
+  .chart .cross { stroke: var(--text-secondary); stroke-dasharray: 3 3; }
+  .chart .hit-area { fill: transparent; cursor: default; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+  .legend i.s1 { background: var(--series-1); } .legend i.s2 { background: var(--series-2); }
+  .tip { position: absolute; top: 40px; max-width: 250px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+  .tabs { display: flex; gap: 8px; margin: 10px 0; }
+  .tabs a { text-decoration: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; font-size: 14px; }
+  .tabs a.on { border-color: var(--fg); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back muted" href="index.html">← Wszystkie raporty</a>
+  <h1>Wzorce retencji: {{ platform_label }}</h1>
+  {% if nav|length > 1 %}<nav class="tabs">{% for label, href, active in nav %}<a href="{{ href }}" class="{{ 'on' if active }}">{{ label }}</a>{% endfor %}</nav>{% endif %}
+  <div class="muted">Liczone tylko z materiałów z tej platformy, bo to inna widownia. </div>
+  <div class="muted">{{ s.videos|length|plural("materiał", "materiały", "materiałów") }} · {{ s.drop_events|plural("spadek", "spadki", "spadków") }} · {{ s.hold_events|plural("moment", "momenty", "momentów") }} trzymania · {{ generated }}</div>
+
+  {% if not s.enough_data %}
+  <div class="notice">Na razie to wczesne sygnały, nie reguły: wiarygodne wzorce pojawią się od ok. {{ min_videos }} materiałów (brakuje jeszcze {{ (min_videos - s.videos|length)|plural("materiału", "materiałów", "materiałów") }}). Każda kolejna analiza dopisuje się tu sama.</div>
+  {% endif %}
+
+  <section class="tldr">
+    {% if rules %}
+    <p class="headline">{{ rules.headline }}</p>
+    <ol class="rules">
+      {% for r in rules.rules %}
+      <li><b>{{ r.rule }}</b> <span class="conf">{{ conf[r.confidence] }}</span>
+        <div class="meta">{{ r.applies_to }} · {{ r.why }}</div></li>
+      {% endfor %}
+    </ol>
+    {% elif rules_note %}
+    <p class="muted">{{ rules_note }}</p>
+    {% endif %}
+  </section>
+
+  <h2>Retencja w czasie</h2>
+  {% if trend.ready %}
+  <div class="muted">Średnia retencja i retencja po 3 s według daty publikacji, {{ trend.n|plural("materiał", "materiały", "materiałów") }}. Od pierwszego do ostatniego: {{ ("%+.1f"|format(trend.change_pp))|replace(".", ",") }} p.p. średniej retencji. Najedź na punkt, żeby zobaczyć materiał.</div>
+  <div class="viz-root chart">
+    <div class="legend"><span><i class="s1"></i>średnia retencja</span><span><i class="s2"></i>po 3 s</span></div>
+    <svg viewBox="0 0 {{ trend.w }} {{ trend.h }}" role="img" aria-label="Retencja według daty publikacji">
+      {% for g in trend.grid %}<line class="grid" x1="{{ trend.left }}" x2="{{ trend.right }}" y1="{{ g.y }}" y2="{{ g.y }}"/><text class="axis" x="{{ trend.left - 6 }}" y="{{ g.y + 4 }}" text-anchor="end">{{ g.label }}</text>{% endfor %}
+      {% for t in trend.ticks %}<text class="axis" x="{{ t.x }}" y="{{ trend.bottom + 20 }}" text-anchor="{{ 'start' if loop.first else 'end' }}">{{ t.label }}</text>{% endfor %}
+      <line class="cross" id="cross" x1="0" x2="0" y1="{{ trend.grid[-1].y }}" y2="{{ trend.bottom }}" visibility="hidden"/>
+      {% for s in trend.series %}
+      <path class="line {{ s.cls }}" d="{{ s.path }}"/>
+      {% for p in s.points %}<circle class="dot {{ s.cls }}" cx="{{ p.x }}" cy="{{ p.y }}" r="4"/>{% endfor %}
+      <text class="end" x="{{ s.end.x + 10 }}" y="{{ s.end.ly + 4 }}">{{ s.label }}</text>
+      {% endfor %}
+      {% for c in trend.columns %}<rect class="hit-area" x="{{ c.x - 14 }}" y="{{ trend.grid[-1].y }}" width="28" height="{{ trend.bottom - trend.grid[-1].y }}" data-i="{{ loop.index0 }}"/>{% endfor %}
+    </svg>
+    <div class="tip" id="tip" hidden></div>
+  </div>
+  <details class="card"><summary>Tabela</summary>
+    <table><tr><th>data</th><th>materiał</th><th>średnia</th><th>po 3 s</th><th>wyświetlenia</th></tr>
+    {% for c in trend.columns %}<tr><td>{{ c.date }}</td><td>{{ c.title }}</td><td class="n">{{ fmt(c.avg, "pct") }}</td><td class="n">{{ fmt(c.r3, "pct") }}</td><td class="n">{{ stat({"views": c.views} if c.views is not none else {}, "views") }}</td></tr>{% endfor %}
+    </table></details>
+  <script>
+    (() => {
+      const cols = {{ trend.columns|tojson }};
+      const tip = document.getElementById("tip"), cross = document.getElementById("cross");
+      const pct = v => v == null ? "—" : (v * 100).toFixed(0) + "%";
+      document.querySelectorAll(".hit-area").forEach(r => {
+        r.addEventListener("mouseenter", () => {
+          const c = cols[+r.dataset.i];
+          tip.innerHTML = "";
+          const b = document.createElement("b"); b.textContent = c.title; tip.append(b);
+          tip.append(document.createElement("br"), `${c.date} · średnia ${pct(c.avg)} · po 3 s ${pct(c.r3)}`);
+          tip.hidden = false;
+          const svg = r.ownerSVGElement, k = svg.clientWidth / svg.viewBox.baseVal.width;
+          tip.style.left = Math.min(c.x * k + 12, svg.clientWidth - 260) + "px";
+          cross.setAttribute("x1", c.x); cross.setAttribute("x2", c.x); cross.setAttribute("visibility", "visible");
+        });
+        r.addEventListener("mouseleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+      });
+    })();
+  </script>
+  {% else %}
+  <p class="muted">Wykres pojawi się, gdy będą co najmniej 2 materiały z datą publikacji (teraz: {{ trend.dated }}).</p>
+  {% endif %}
+  {% if trend.undated %}<p class="muted">Bez daty publikacji: {{ trend.undated|join(", ") }}. Dodaj do folderu screenshot statystyk z widoczną datą albo plik stats.txt z linią <code>data: 2026-11-26</code>.</p>{% endif %}
+
+  <h2>Szczegóły</h2>
+
+  {% if s.hit_compare %}
+  <details class="card" open>
+    <summary><b>Co odróżnia hity od reszty</b><span class="muted">{{ hits|join(", ") }}</span></summary>
+    <div class="body">
+      <table>
+        <tr><th></th><th>hity</th><th>reszta</th></tr>
+        {% for c in s.hit_compare %}
+        <tr><td>{{ c.measure }}</td><td class="n">{{ fmt(c.hits, c.kind) }}</td><td class="n">{{ fmt(c.others, c.kind) }}</td></tr>
+        {% endfor %}
+      </table>
+      <p class="muted">Hit: oznaczony w stats.txt (<code>hit: tak</code>), albo min. 1,5× mediana wyświetleń na tej samej platformie (od 3 materiałów z wyświetleniami).</p>
+    </div>
+  </details>
+  {% endif %}
+
+  <details class="card">
+    <summary><b>Co dzieje się w spadkach, a co w momentach trzymania</b><span class="muted">{{ tags|length|plural("zjawisko", "zjawiska", "zjawisk") }}</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>Zjawisko</th><th>w spadkach</th><th>w trzymaniu</th><th>w hookach</th><th>śr. strata</th><th>materiały</th></tr>
+        {% for t in tags %}
+        <tr><td>{{ t.label }}</td>
+          <td class="n {% if t.drop_share > t.hold_share %}down{% endif %}">{{ t.in_drops }} ({{ t.drop_share|pct }})</td>
+          <td class="n {% if t.hold_share > t.drop_share %}up{% endif %}">{{ t.in_holds }} ({{ t.hold_share|pct }})</td>
+          <td class="n">{{ t.in_hooks }}</td>
+          <td class="n">{% if t.avg_drop_loss_pp is not none %}−{{ '%.1f'|format(t.avg_drop_loss_pp) }} pp{% else %}—{% endif %}</td>
+          <td class="n">{{ t.videos }}</td></tr>
+        {% endfor %}
+      </table>
+      <p class="muted">Procent to udział spadków (albo momentów trzymania), w których zjawisko wystąpiło. Czerwone: częstsze w spadkach, zielone: częstsze tam, gdzie widzowie zostają.</p>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Hooki</b><span class="muted">typ otwarcia a strata w pierwszych sekundach</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>W hooku było</th><th>materiały</th><th>śr. strata w hooku</th><th>retencja po 3 s</th></tr>
+        {% for h in hooks %}
+        <tr><td>{{ h.label }}</td><td class="n">{{ h.videos }}</td>
+          <td class="n">−{{ '%.1f'|format(h.avg_hook_loss_pp) }} pp</td>
+          <td class="n">{% if h.avg_retention_3s is not none %}{{ h.avg_retention_3s|pct }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Montaż</b><span class="muted">cięcia na minutę</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>Gdzie</th><th>okna</th><th>cięć / min</th></tr>
+        {% for e in s.editing %}
+        <tr><td>{{ edit_names[e.kind] }}</td><td class="n">{{ e.windows }}</td>
+          <td class="n">{% if e.cuts_per_min is not none %}{{ '%.1f'|format(e.cuts_per_min) }}{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Platformy i profile</b></summary>
+    <div class="body">
+      <table>
+        <tr><th>Grupa</th><th>materiały</th><th>śr. retencja</th><th>po 3 s</th><th>strata w hooku</th></tr>
+        {% for g in s.groups %}
+        <tr><td>{{ g.group }}</td><td class="n">{{ g.videos }}</td>
+          <td class="n">{% if g.average_retention is not none %}{{ g.average_retention|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{% if g.retention_3s is not none %}{{ g.retention_3s|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{% if g.hook_loss_pp is not none %}−{{ '%.1f'|format(g.hook_loss_pp) }} pp{% else %}—{% endif %}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary><b>Materiały</b><span class="muted">{{ s.videos|length }}</span></summary>
+    <div class="body">
+      <table>
+        <tr><th>Tytuł</th><th>styl</th><th>platforma</th><th>długość</th><th>śr. retencja</th><th>po 3 s</th><th>spadki</th><th>cięć / min</th><th>wyświetlenia</th><th>pominięcia</th><th>udostępnienia</th><th>reposty</th><th>interakcje / wyśw.</th></tr>
+        {% for v in s.videos %}
+        <tr><td><a href="{{ v.id }}/report.html">{{ v.title }}</a>{% if v.hit %} <span class="conf hit" title="{{ v.hit_reason }}">hit</span>{% endif %}</td><td>{{ styles.get(v.style, "—") if v.style else "—" }}</td><td>{{ v.platform }}</td>
+          <td class="n">{{ v.duration_s|mmss }}</td>
+          <td class="n">{% if v.average_retention is not none %}{{ v.average_retention|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{% if v.retention_3s is not none %}{{ v.retention_3s|pct }}{% else %}—{% endif %}</td>
+          <td class="n">{{ v.drops }}</td>
+          <td class="n">{% if v.cuts_per_min is not none %}{{ '%.1f'|format(v.cuts_per_min) }}{% else %}—{% endif %}</td>
+          <td class="n">{{ stat(v.stats, "views") }}</td>
+          <td class="n">{{ stat(v.stats, "skip_rate") }}</td>
+          <td class="n">{{ stat(v.stats, "shares") }}</td>
+          <td class="n">{{ stat(v.stats, "reposts") }}</td>
+          <td class="n">{{ stat(v.stats, "engagement_rate") }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  </details>
+
+  {% if rules and rules.caveats %}
+  <details class="card">
+    <summary><b>Ograniczenia</b></summary>
+    <div class="body"><ul>{% for c in rules.caveats %}<li>{{ c }}</li>{% endfor %}</ul></div>
+  </details>
+  {% endif %}
+  {% if usage_note %}<p class="muted">{{ usage_note }}</p>{% endif %}
+</main>
+</body>
+</html>
