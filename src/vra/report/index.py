@@ -59,10 +59,18 @@ def collect(data_dir: Path) -> list[dict]:
 
 def build_index(data_dir: Path) -> Path:
     data_dir.mkdir(parents=True, exist_ok=True)
+    from vra.patterns.report import PLATFORM_LABELS, page_name
+
+    rows = collect(data_dir)
+    patterns = [
+        (PLATFORM_LABELS.get(key, key), page_name(key))
+        for key in sorted(PLATFORM_LABELS, key=lambda k: (k != "youtube", k))
+        if (data_dir / page_name(key)).exists()
+    ]
     html = (
         _env()
         .get_template("index.html.j2")
-        .render(rows=collect(data_dir), patterns=(data_dir / "patterns.html").exists())
+        .render(rows=rows, patterns=patterns, platforms=sorted({r["platform"] for r in rows}))
     )
     path = data_dir / "index.html"
     path.write_text(html, encoding="utf-8")

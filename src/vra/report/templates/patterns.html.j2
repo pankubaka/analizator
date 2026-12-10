@@ -39,12 +39,17 @@
   .down { color: var(--drop); } .up { color: var(--spike); }
   .hit { border-color: var(--spike); color: var(--spike); }
   a { color: inherit; }
+  .tabs { display: flex; gap: 8px; margin: 10px 0; }
+  .tabs a { text-decoration: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; font-size: 14px; }
+  .tabs a.on { border-color: var(--fg); font-weight: 600; }
 </style>
 </head>
 <body>
 <main>
   <a class="back muted" href="index.html">← Wszystkie raporty</a>
-  <h1>Wzorce retencji</h1>
+  <h1>Wzorce retencji: {{ platform_label }}</h1>
+  {% if nav|length > 1 %}<nav class="tabs">{% for label, href, active in nav %}<a href="{{ href }}" class="{{ 'on' if active }}">{{ label }}</a>{% endfor %}</nav>{% endif %}
+  <div class="muted">Liczone tylko z materiałów z tej platformy, bo to inna widownia. </div>
   <div class="muted">{{ s.videos|length|plural("materiał", "materiały", "materiałów") }} · {{ s.drop_events|plural("spadek", "spadki", "spadków") }} · {{ s.hold_events|plural("moment", "momenty", "momentów") }} trzymania · {{ generated }}</div>
 
   {% if not s.enough_data %}

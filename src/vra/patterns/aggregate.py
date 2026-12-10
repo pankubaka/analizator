@@ -184,15 +184,22 @@ def _compare_hits(rows: list[VideoRow]) -> list[HitComparison]:
     return out
 
 
-def collect(conn: sqlite3.Connection, data_dir: Path) -> PatternStats:
+def collect(conn: sqlite3.Connection, data_dir: Path, platform: str | None = None) -> PatternStats:
     videos = conn.execute(
         "SELECT id, COALESCE(title, id), COALESCE(platform, 'other'), profile, COALESCE(duration_s, 0) "
         "FROM videos ORDER BY created_at"
     ).fetchall()
+    if platform is not None:  # platforms have different audiences: never mix them
+        videos = [v for v in videos if v[2] == platform]
+    keep_ids = {v[0] for v in videos}
     metrics: dict[str, dict[str, float]] = defaultdict(dict)
     for vid, name, value in conn.execute("SELECT video_id, name, value FROM metrics"):
         metrics[vid][name] = value
-    events = conn.execute("SELECT id, video_id, kind, t_start, t_end, loss_pp FROM events").fetchall()
+    events = [
+        e
+        for e in conn.execute("SELECT id, video_id, kind, t_start, t_end, loss_pp FROM events")
+        if e[1] in keep_ids
+    ]
     styles: dict[str, str] = {}
     for event_id, raw in conn.execute("SELECT event_id, json FROM diagnoses WHERE event_id LIKE '%:summary'"):
         try:

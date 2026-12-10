@@ -142,8 +142,10 @@ def test_cli_patterns_without_llm(tmp_path, monkeypatch):
     try:
         r = CliRunner().invoke(cli.app, ["patterns", "--no-llm", "--show"])
         assert r.exit_code == 0, r.output
-        assert "Tagi" in r.output and (data / "patterns.html").exists()
-        assert 'href="patterns.html"' in (data / "index.html").read_text()
+        assert "Tagi" in r.output
+        pages = sorted(x.name for x in data.glob("patterns-*.html"))
+        assert pages and not (data / "patterns.html").exists()
+        assert f'href="{pages[0]}"' in (data / "index.html").read_text()
     finally:
         get_settings.cache_clear()
 

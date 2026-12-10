@@ -708,22 +708,35 @@ def open_cmd(
 
 
 def _refresh_patterns(settings, *, use_llm: bool, force: bool = False, quiet: bool = False) -> Path | None:
-    """Rebuild data/patterns.html; rules from the model only when the stats changed."""
-    from vra.analysis import llm
-    from vra.patterns import aggregate, rules
-    from vra.patterns.report import render_patterns
+    """Rebuild data/patterns-<platform>.html, one per platform; rules only when the stats changed."""
+    from vra.patterns import aggregate
     from vra.storage import db
 
     if not settings.db_path.exists():
         return None
     conn = db.connect(settings.db_path)
     try:
-        stats = aggregate.collect(conn, settings.data_dir)
+        everything = aggregate.collect(conn, settings.data_dir)
+        platforms = sorted({v.platform for v in everything.videos}, key=lambda p: (p != "youtube", p))
+        per = {p: aggregate.collect(conn, settings.data_dir, platform=p) for p in platforms}
     finally:
         conn.close()
-    if not stats.videos:
-        return None
-    cache = settings.data_dir / "patterns.json"
+    old = settings.data_dir / "patterns.html"  # pre-split page mixed all platforms
+    for stale in (old, settings.data_dir / "patterns.json"):
+        stale.unlink(missing_ok=True)
+    first = None
+    for p in platforms:
+        path = _platform_patterns(settings, per[p], p, platforms, use_llm=use_llm, force=force, quiet=quiet)
+        first = first or path
+    return first
+
+
+def _platform_patterns(settings, stats, platform, platforms, *, use_llm, force, quiet) -> Path:
+    from vra.analysis import llm
+    from vra.patterns import rules
+    from vra.patterns.report import PLATFORM_LABELS, render_patterns
+
+    cache = settings.data_dir / f"patterns-{platform}.json"
     record = rules.load(cache)
     note = None
     if len(stats.videos) < 2:
@@ -737,7 +750,8 @@ def _refresh_patterns(settings, *, use_llm: bool, force: bool = False, quiet: bo
                 from vra.report.render import plural
 
                 n = plural(len(stats.videos), "materiał", "materiały", "materiałów")
-                typer.echo(f"Wzorce: {n}, reguły przez {settings.model}…")
+                label = PLATFORM_LABELS.get(platform, platform)
+                typer.echo(f"Wzorce {label}: {n}, reguły przez {settings.model}…")
             try:
                 record, cached = rules.generate(
                     made[0], stats, model=settings.model, cache=cache, effort=settings.effort, force=force
@@ -748,7 +762,9 @@ def _refresh_patterns(settings, *, use_llm: bool, force: bool = False, quiet: bo
                 typer.secho(f"Wzorce: {e}", fg=typer.colors.YELLOW, err=True)
     elif record is not None and record.key != rules.stats_key(rules.build_prompt(stats), record.model):
         note = "Reguły są sprzed ostatnich analiz; odświeżą się przy kolejnym `vra patterns`."
-    return render_patterns(settings.data_dir, stats, record, rules_note=note)
+    return render_patterns(
+        settings.data_dir, stats, record, rules_note=note, platform=platform, platforms=platforms
+    )
 
 
 @app.command()

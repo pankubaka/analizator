@@ -20,8 +20,21 @@ def _stat(stats: dict[str, float], name: str) -> str:
     return format_value(name, stats[name]) if name in stats else "—"
 
 
+PLATFORM_LABELS = {"youtube": "YouTube", "instagram": "Instagram", "facebook": "Facebook", "tiktok": "TikTok"}
+
+
+def page_name(platform: str) -> str:
+    return f"patterns-{platform}.html"
+
+
 def render_patterns(
-    data_dir: Path, stats: PatternStats, record: RulesRecord | None, *, rules_note: str | None = None
+    data_dir: Path,
+    stats: PatternStats,
+    record: RulesRecord | None,
+    *,
+    rules_note: str | None = None,
+    platform: str = "all",
+    platforms: list[str] | None = None,
 ) -> Path:
     tags = [{**t.model_dump(), "label": TAG_LABELS.get(t.tag, t.tag)} for t in stats.tags]
     hooks = [{**h.model_dump(), "label": TAG_LABELS.get(h.tag, h.tag)} for h in stats.hook_tags]
@@ -50,8 +63,10 @@ def render_patterns(
             stat=_stat,
             styles=STYLES,
             generated=datetime.now().strftime("%Y-%m-%d %H:%M"),
+            platform_label=PLATFORM_LABELS.get(platform, platform),
+            nav=[(PLATFORM_LABELS.get(p, p), page_name(p), p == platform) for p in platforms or []],
         )
     )
-    path = data_dir / "patterns.html"
+    path = data_dir / page_name(platform)
     path.write_text(html, encoding="utf-8")
     return path

@@ -26,6 +26,9 @@
   .thumb.wide { width: 170px; } .thumb.tall { width: 54px; }
   @media (max-width: 560px) { .thumb.wide { width: 110px; height: 62px; } .thumb.tall { height: 62px; width: 35px; } }
   a.patterns { margin-top: 20px; border-color: var(--accent); }
+  .tabs { display: flex; gap: 8px; margin: 18px 0 0; }
+  .tabs button { font: inherit; font-size: 14px; color: inherit; background: none; border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; cursor: pointer; }
+  .tabs button.on { border-color: var(--accent); font-weight: 600; }
   .top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
   .top b { font-size: 17px; }
   .stats { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 4px; }
@@ -37,13 +40,14 @@
 <main>
   <h1>Raporty retencji</h1>
   <div class="muted">{{ rows|length|plural("analiza", "analizy", "analiz") }} · najnowsze na górze · strona odświeża się po każdej analizie</div>
-  {% if patterns %}<a class="row patterns" href="patterns.html"><b>Wzorce ze wszystkich materiałów →</b>
-    <div class="muted">Co powtarza się w spadkach, jakie hooki trzymają, reguły na kolejne materiały</div></a>{% endif %}
+  {% for label, href in patterns %}<a class="row patterns" href="{{ href }}"><b>Wzorce: {{ label }} →</b>
+    <div class="muted">Co powtarza się w spadkach, jakie hooki trzymają, reguły na kolejne materiały (tylko {{ label }})</div></a>{% endfor %}
   {% if rows %}
+  {% if platforms|length > 1 %}<nav class="tabs"><button class="on" data-p="">Wszystkie</button>{% for p in platforms %}<button data-p="{{ p|lower }}">{{ p }}</button>{% endfor %}</nav>{% endif %}
   <input id="q" type="search" placeholder="Szukaj po tytule albo platformie…" autocomplete="off">
   <div id="list">
   {% for r in rows %}
-    <a class="row item" href="{{ r.href }}" data-q="{{ (r.title ~ ' ' ~ r.platform ~ ' ' ~ r.format)|lower }}">
+    <a class="row item" href="{{ r.href }}" data-p="{{ r.platform|lower }}" data-q="{{ (r.title ~ ' ' ~ r.platform ~ ' ' ~ r.format)|lower }}">
       {% if r.thumb %}<img class="thumb {{ 'tall' if r.format == 'reel' else 'wide' }}" src="{{ r.thumb }}" alt="" loading="lazy">{% else %}<div class="thumb wide"></div>{% endif %}
       <div class="info">
       <div class="top"><b>{{ r.title }}</b><span class="muted">{{ r.created_at }}</span></div>
@@ -65,12 +69,19 @@
 </main>
 <script>
   const q = document.getElementById("q");
-  if (q) q.addEventListener("input", () => {
-    const v = q.value.trim().toLowerCase();
+  let plat = "";
+  function apply() {
+    const v = q ? q.value.trim().toLowerCase() : "";
     document.querySelectorAll("#list .row").forEach(a => {
-      a.style.display = !v || a.dataset.q.includes(v) ? "" : "none";
+      const ok = (!v || a.dataset.q.includes(v)) && (!plat || a.dataset.p === plat);
+      a.style.display = ok ? "" : "none";
     });
-  });
+  }
+  if (q) q.addEventListener("input", apply);
+  document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    plat = b.dataset.p; apply();
+  }));
 </script>
 </body>
 </html>
