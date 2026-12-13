@@ -131,7 +131,7 @@ def test_markdown_export(session):
     service.add_argument(session, script, script.section("04").row.id)
     md = service.to_markdown(service.load_script(session, video))
     assert md.startswith("# Recenzja X")
-    assert "## 04. Testy w praktyce" in md
+    assert "## 04. Testy w codziennym użyciu" in md
     assert "Gdzie to widać: [do nagrania]" in md
 
 
@@ -143,3 +143,27 @@ def test_delete_script(session):
     service.delete_script(session, video)
     assert service.load_script(session, video) is None
     assert session.exec(select(Argument)).all() == []
+
+
+def test_accessory_disclosure_check(session):
+    video = make_video(session, ContentType.ACCESSORY)
+    service.create_script(session, video)
+    script = service.load_script(session, video)
+    labels = {c.label: c.ok for c in service.checks(script)}
+    assert labels["Ujawnienie źródła sprzętu w werdykcie"] is False
+
+    verdict = script.section("07")
+    verdict.row.body = verdict.row.body.replace(
+        "- Ujawnienie (sprzęt do testów, bez wglądu, bez prowizji / kupione samodzielnie): ",
+        "- Ujawnienie (sprzęt do testów, bez wglądu, bez prowizji / kupione samodzielnie): "
+        "dostałem od Jsaux do testów, bez wglądu",
+    )
+    labels = {c.label: c.ok for c in service.checks(script)}
+    assert labels["Ujawnienie źródła sprzętu w werdykcie"] is True
+
+
+def test_disclosure_check_only_for_accessories(session):
+    video = make_video(session)
+    service.create_script(session, video)
+    labels = [c.label for c in service.checks(service.load_script(session, video))]
+    assert "Ujawnienie źródła sprzętu w werdykcie" not in labels

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from sqlmodel import Session, col, delete, select
 
-from studio.models import Argument, ScriptSection, Tone, Video, utcnow
+from studio.models import Argument, ContentType, ScriptSection, Tone, Video, utcnow
 from studio.scripts.templates import (
     SHOTLIST_DEFAULTS,
     TEMPLATES,
@@ -256,6 +256,17 @@ def _filled(body: str) -> bool:
     return False
 
 
+def _disclosure_filled(script: ScriptView) -> bool:
+    verdict = script.section("07")
+    if verdict is None:
+        return False
+    for line in verdict.row.body.splitlines():
+        content = line.strip().lstrip("-* ")
+        if content.lower().startswith("ujawnienie") and ":" in content:
+            return bool(content.split(":", 1)[1].strip())
+    return False
+
+
 def checks(script: ScriptView) -> list[Check]:
     result = []
     for key, label in [
@@ -266,6 +277,8 @@ def checks(script: ScriptView) -> list[Check]:
         section = script.section(key)
         if section:
             result.append(Check(_filled(section.row.body), label))
+    if script.video.content_type == ContentType.ACCESSORY:
+        result.append(Check(_disclosure_filled(script), "Ujawnienie źródła sprzętu w werdykcie"))
     arguments = [a for s in script.sections for a in s.arguments]
     if arguments:
         incomplete = sum(1 for a in arguments if not a.is_complete)

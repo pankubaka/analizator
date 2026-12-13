@@ -48,11 +48,13 @@ SHOTLIST_DEFAULTS: dict[ContentType, list[str]] = {
         "Fragmenty do Reels, TikToka i Shorts (opcjonalnie)",
     ],
     ContentType.ACCESSORY: [
-        "Unboxing i zawartość pudełka",
+        "Unboxing i zawartość zestawu",
         "Zbliżenia na wykonanie i detale",
-        "Akcesorium w użyciu (z konsolą / grą)",
-        "Porównanie z alternatywą obok siebie",
-        "Testy i pomiary (jeśli potrzebne)",
+        "Zakładanie / montaż krok po kroku",
+        "Akcesorium w prawdziwym użyciu (plecak, podróż, granie w handheldzie)",
+        "Wady pokazane na ekranie (rysy, luzy, zablokowane porty / nóżka)",
+        "Porównanie obok standardowej wersji / alternatywy",
+        "Plansza z linkiem do wcześniejszego materiału (jeśli nawiązujesz)",
         "Materiał na miniaturę",
         "Fragmenty do Reels, TikToka i Shorts (opcjonalnie)",
     ],
@@ -79,6 +81,23 @@ _PRODUCTION_SECTIONS = [
             "Brakujące informacje i ich źródła",
             "Pomiary do wykonania",
             "Pytania do autora",
+            "Argumenty wymagające ponownego testu",
+        ],
+        narrated=False,
+    ),
+]
+
+_PRODUCTION_SECTIONS_ACCESSORY = [
+    _PRODUCTION_SECTIONS[0],
+    SectionTemplate(
+        key="09",
+        title="Rzeczy do sprawdzenia przed nagraniem",
+        task="Braki, pomiary i komplet sprzętu, zanim włączysz kamerę.",
+        prompts=[
+            "Komplet sprzętu na planie (wszystkie nakładki, części z zestawu, druga konsola)",
+            "Nazwy wariantów i modeli spisane",
+            "Cena w PLN sprawdzona",
+            "Brakujące informacje i ich źródła",
             "Argumenty wymagające ponownego testu",
         ],
         narrated=False,
@@ -225,20 +244,24 @@ GAME_REVIEW = ScriptTemplate(
 ACCESSORY = ScriptTemplate(
     key="accessory",
     name="Akcesorium / sprzęt",
-    provisional=True,
+    provisional=False,
     sections=[
         SectionTemplate(
             key="00",
             title="Metadane i główna teza",
-            task="Planowanie. Jedna teza: co ten sprzęt zmienia w graniu i dla kogo.",
+            task=(
+                "Planowanie. Format: test jednego produktu, zestawienie kilku albo unboxing. "
+                "Jedna teza: jaki problem z konsolą to rozwiązuje i dla kogo."
+            ),
             prompts=[
-                "Producent i model",
-                "Kompatybilność (konsole / PC)",
-                "Cena (sklep, data sprawdzenia)",
-                "Wersja firmware",
-                "Jak długo testowane",
-                "Skąd egzemplarz (zakup / od producenta)",
-                "Sprzęt w jednym zdaniu",
+                "Format (test / zestawienie / unboxing)",
+                "Produkt(y): producent i model",
+                "Kompatybilność (Switch 2 / Switch / inne)",
+                "Cena w PLN i gdzie kupić (sklep, data sprawdzenia)",
+                "Skąd egzemplarz (zakup własny / od producenta do testów)",
+                "Współpraca: sponsorowany? wgląd w materiał? linki afiliacyjne?",
+                "Jak długo i jak używany (podróże, plecak, granie w handheldzie)",
+                "Problem z konsolą, który to rozwiązuje",
                 "Pytanie przewodnie",
                 "Teza (robocza / ostateczna)",
             ],
@@ -248,66 +271,98 @@ ACCESSORY = ScriptTemplate(
             key="01",
             title="Hook",
             share="0–5%",
-            task="Problem, który ten sprzęt ma rozwiązać, albo najbardziej zaskakująca obserwacja.",
-            prompts=["Proponowane otwarcie", "Co obiecuje widzowi", "Materiał wideo na otwarcie"],
+            task=(
+                "Problem albo pytanie, które zna każdy posiadacz konsoli (przenośność, "
+                "wygoda w handheldzie), albo emocja przy nowości. Potem obietnica materiału."
+            ),
+            prompts=[
+                "Problem / pytanie na otwarcie",
+                "Co obiecuje widzowi",
+                "Materiał wideo na otwarcie",
+            ],
         ),
         SectionTemplate(
             key="02",
-            title="Kontekst i cena",
+            title="Kontekst i zestaw",
             share="5–15%",
-            task="Czym jest sprzęt, gdzie się plasuje cenowo, co obiecuje producent.",
+            task=(
+                "Czym jest produkt i marka, skąd go masz, co jest w pudełku. "
+                "W zestawieniu: zastrzeżenie, co testowałeś, a czego nie."
+            ),
             prompts=[
-                "Czym jest",
-                "Obietnice producenta",
-                "Cena i pozycja na rynku",
-                "Zawartość pudełka",
+                "Czym jest produkt / marka",
+                "Nawiązanie do wcześniejszego materiału (plansza w rogu)",
+                "Skąd egzemplarz, powiedziane wprost",
+                "Zawartość zestawu",
+                "Co testowałem, a czego nie (zestawienie)",
             ],
         ),
         SectionTemplate(
             key="03",
-            title="Pierwsze wrażenia i wykonanie",
+            title="Wykonanie i pierwsze wrażenia",
             share="15–30%",
-            task="Materiały, ergonomia, jakość wykonania.",
-            prompts=["Materiały i spasowanie", "Ergonomia / wygoda", "Waga i wymiary"],
+            task=(
+                "Materiały, spasowanie, wygląd, zakładanie i zdejmowanie. "
+                "W unboxingu: detale i smaczki każdego elementu, porównanie ze standardową wersją."
+            ),
+            prompts=[
+                "Materiały i jakość wykonania",
+                "Zakładanie / montaż na konsoli",
+                "Wygląd i detale",
+            ],
             has_arguments=True,
             argument_hint=ARGUMENT_HINT,
         ),
         SectionTemplate(
             key="04",
-            title="Testy w praktyce",
+            title="Testy w codziennym użyciu",
             share="30–70%",
-            task="Jak sprzęt sprawdza się w prawdziwym graniu. Pomiary oddzielone od wrażeń.",
+            task=(
+                "Prawdziwe sytuacje: plecak, podróż, długie granie. Stabilność, odporność na "
+                "rysy, dostęp do nóżki i portów, wyjmowanie Joy-Conów, funkcje specjalne. "
+                "W zestawieniu zacznij każdą kartę od nazwy produktu."
+            ),
             has_arguments=True,
             argument_hint=ARGUMENT_HINT,
         ),
         SectionTemplate(
             key="05",
             title="Porównanie z alternatywami",
-            share="70–85%",
-            task="Na tle oryginału i konkurencji. Tylko sensowne porównania.",
-            prompts=["Alternatywa 1", "Alternatywa 2", "Co wyróżnia ten model"],
+            share="70–80%",
+            task="Na tle oryginału i innych rozwiązań, które testowałeś. Tylko uczciwe porównania.",
+            prompts=["Alternatywa 1", "Alternatywa 2", "Co wyróżnia ten produkt"],
             has_arguments=True,
             argument_hint=ARGUMENT_HINT,
         ),
         SectionTemplate(
             key="06",
-            title="Dla kogo?",
-            share="85–95%",
-            task="Komu się opłaci, komu nie.",
-            prompts=["Kto skorzysta", "Kto może się rozczarować", "Czy warto w tej cenie"],
+            title="Cena i dla kogo",
+            share="80–90%",
+            task="Czy cena jest uczciwa za to, co dostajesz, i komu się to opłaci.",
+            prompts=[
+                "Cena i ocena opłacalności",
+                "Kto skorzysta",
+                "Kto może się rozczarować",
+                "Na co czekam w następnej wersji",
+            ],
         ),
         SectionTemplate(
             key="07",
-            title="Werdykt",
-            share="95–100%",
-            task="Odpowiedź na pytanie z hooka.",
+            title="Werdykt i zakończenie",
+            share="90–100%",
+            task=(
+                "Odpowiedź na pytanie z hooka, Twój wybór, ujawnienie współpracy, "
+                "zapowiedź kolejnego materiału i pytanie do widzów."
+            ),
             prompts=[
                 "Odpowiedź na pytanie z otwarcia",
-                "Końcowa rekomendacja",
-                "CTA (opcjonalnie)",
+                "Mój wybór / końcowa rekomendacja",
+                "Ujawnienie (sprzęt do testów, bez wglądu, bez prowizji / kupione samodzielnie)",
+                "Zapowiedź kolejnego materiału",
+                "Pytanie do widzów (CTA)",
             ],
         ),
-        *_PRODUCTION_SECTIONS,
+        *_PRODUCTION_SECTIONS_ACCESSORY,
     ],
 )
 
