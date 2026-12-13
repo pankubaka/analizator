@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Backlog · Studio{% endblock %}
+{% block content %}
+<form class="quick-add" method="post" action="/videos">
+  <input name="title" placeholder="Nowy pomysł na film…" required>
+  <select name="content_type">
+    {% for ct in ContentType %}<option value="{{ ct.value }}" {{ 'selected' if active_type == ct }}>{{ ct.label }}</option>{% endfor %}
+  </select>
+  <select name="priority">
+    {% for p in Priority %}<option value="{{ p.value }}" {{ 'selected' if p.value == 'medium' }}>{{ p.label }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="stage" value="idea">
+  <button class="btn primary">Dodaj</button>
+</form>
+<ul class="list">
+  {% for v in videos %}
+  <li class="row type-{{ v.content_type.value }}">
+    <span class="prio prio-{{ v.priority.value }}" title="Priorytet: {{ v.priority.label }}"></span>
+    <div class="row-main">
+      <a href="/videos/{{ v.id }}">{{ v.title }}</a>
+      <div class="row-sub"><span class="badge type-{{ v.content_type.value }}">{{ v.content_type.label }}</span> {{ v.subject }}</div>
+    </div>
+    <form method="post" action="/videos/{{ v.id }}/stage">
+      <input type="hidden" name="stage" value="research">
+      <input type="hidden" name="next" value="/backlog{{ '?type=' ~ active_type.value if active_type }}">
+      <button class="btn">Zacznij research →</button>
+    </form>
+  </li>
+  {% else %}
+  <li class="empty">Backlog jest pusty. Dodaj pierwszy pomysł powyżej.</li>
+  {% endfor %}
+</ul>
+{% endblock %}

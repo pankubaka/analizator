@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nowy film' if is_new else video.title }} · Studio{% endblock %}
+{% block content %}
+<form class="video-form" method="post" action="{{ '/videos' if is_new else '/videos/' ~ video.id }}">
+  {% if request.query_params.get('saved') %}<p class="flash">Zapisano.</p>{% endif %}
+  <label class="wide">Tytuł roboczy
+    <input name="title" value="{{ video.title }}" required autofocus>
+  </label>
+  <label>Typ materiału
+    <select name="content_type" id="content_type">
+      {% for ct in ContentType %}<option value="{{ ct.value }}" {{ 'selected' if ct == video.content_type }}>{{ ct.label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Etap
+    <select name="stage">{% for s in Stage %}<option value="{{ s.value }}" {{ 'selected' if s == video.stage }}>{{ s.label }}</option>{% endfor %}</select>
+  </label>
+  <label>Priorytet
+    <select name="priority">{% for p in Priority %}<option value="{{ p.value }}" {{ 'selected' if p == video.priority }}>{{ p.label }}</option>{% endfor %}</select>
+  </label>
+  <label>Planowana publikacja
+    <input type="date" name="planned_publish_date" value="{{ video.planned_publish_date or '' }}">
+  </label>
+
+  {% for ct, fields in TYPE_FIELDS.items() %}
+  <fieldset class="type-fields" data-type="{{ ct.value }}" {{ 'hidden' if ct != video.content_type }}>
+    <legend>{{ ct.label }}</legend>
+    {% for name, label in fields %}
+    <label>{{ label }}
+      {% set value = video[name] if video[name] is not none else '' %}
+      <input name="{{ name }}" {{ 'type=date' if name == 'release_date' }} value="{{ value }}" {{ 'disabled' if ct != video.content_type }}>
+    </label>
+    {% endfor %}
+  </fieldset>
+  {% endfor %}
+
+  <label>Opublikowano
+    <input type="date" name="published_date" value="{{ video.published_date or '' }}">
+  </label>
+  <label>ID filmu na YouTube
+    <input name="youtube_video_id" value="{{ video.youtube_video_id or '' }}" placeholder="np. dQw4w9WgXcQ">
+  </label>
+  <label class="wide">Notatki
+    <textarea name="notes" rows="6">{{ video.notes }}</textarea>
+  </label>
+  <div class="actions wide">
+    <button class="btn primary">{{ 'Utwórz' if is_new else 'Zapisz' }}</button>
+    <a class="btn ghost" href="/board">Wróć</a>
+  </div>
+</form>
+{% if not is_new %}
+<form method="post" action="/videos/{{ video.id }}/delete" class="danger-zone" onsubmit="return confirm('Usunąć film „{{ video.title|e }}”?')">
+  <button class="btn danger">Usuń film</button>
+</form>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+// Show only the fields that belong to the selected content type; disabled fields are not submitted.
+const typeSelect = document.getElementById('content_type');
+function syncTypeFields() {
+  document.querySelectorAll('.type-fields').forEach(fs => {
+    const on = fs.dataset.type === typeSelect.value;
+    fs.hidden = !on;
+    fs.querySelectorAll('input').forEach(i => i.disabled = !on);
+  });
+}
+typeSelect.addEventListener('change', syncTypeFields);
+</script>
+{% endblock %}

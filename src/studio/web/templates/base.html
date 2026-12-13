@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Studio">
+  <title>{% block title %}Studio{% endblock %}</title>
+  <link rel="icon" type="image/png" href="/static/brand/favicon.png">
+  <link rel="apple-touch-icon" href="/static/brand/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/board"><img src="/static/brand/logo-on-black.png" alt="Pan Kubaka"><span>Studio</span></a>
+    <nav class="tabs">
+      <a href="/board" class="{{ 'active' if page == 'board' }}">Tablica</a>
+      <a href="/backlog" class="{{ 'active' if page == 'backlog' }}">Backlog</a>
+      <a href="/calendar" class="{{ 'active' if page == 'calendar' }}">Kalendarz</a>
+    </nav>
+    <a class="btn primary" href="/videos/new{{ '?type=' ~ active_type.value if active_type }}">+ Nowy film</a>
+  </header>
+  {% if page %}
+  <nav class="filters" aria-label="Typ materiału">
+    {% set base = request.url.path %}
+    {% set extra = '&year=' ~ year ~ '&month=' ~ month if page == 'calendar' else '' %}
+    <a href="{{ base }}{{ '?' ~ extra[1:] if extra }}" class="chip {{ 'active' if not active_type }}">Wszystkie</a>
+    {% for ct in ContentType %}
+    <a href="{{ base }}?type={{ ct.value }}{{ extra }}" class="chip type-{{ ct.value }} {{ 'active' if active_type == ct }}">{{ ct.label }}</a>
+    {% endfor %}
+  </nav>
+  {% endif %}
+  <main>{% block content %}{% endblock %}</main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
