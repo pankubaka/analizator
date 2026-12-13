@@ -254,3 +254,50 @@ def test_web_flow(client, session, monkeypatch):
     # Deleting the video removes its assistant runs.
     client.post(f"/videos/{vid}/delete")
     assert session.exec(select(AssistantRun)).all() == []
+
+
+THUMB = {
+    "concepts": [
+        {"name": "Rozmyty handheld", "composition": "konsola po lewej, twarz po prawej",
+         "main_visual": "Switch 2 z rozmytym kadrem lasu", "text": "PŁYNNIE?",
+         "face": "zdziwienie", "colors": "czerwony i czarny",
+         "footage": "[do nagrania] zdjęcie konsoli z lasem na ekranie", "why": "pasuje do hooka"}
+    ],
+    "tips": ["Sprawdź na telefonie"],
+}  # fmt: skip
+
+
+def test_thumbnail_needs_script_content_and_saves_choice(client, session, monkeypatch):
+    r = client.post(
+        "/videos", data={"title": "Recenzja T", "content_type": "game_review", "stage": "idea"},
+        follow_redirects=False,
+    )  # fmt: skip
+    vid = int(r.headers["location"].rsplit("/", 1)[1])
+    assert "disabled" in client.get(f"/videos/{vid}/assistant").text
+    assert client.post(f"/videos/{vid}/assistant", data={"mode": "thumbnail"}).status_code == 422
+
+    video = session.get(Video, vid)
+    scripts.create_script(session, video)
+    script = scripts.load_script(session, video)
+    hook = script.section("01")
+    scripts.save_form(session, script, {f"section-{hook.row.id}": "- Proponowane otwarcie: Hej"})
+
+    def fake_ask(system, user, model, settings, client=None, **kwargs):
+        from studio.llm import LLMResult
+
+        assert "miniaturki" in system
+        return LLMResult(answer=model.model_validate(THUMB))
+
+    monkeypatch.setattr("studio.scripts.assistant.llm.ask_json", fake_ask)
+    r = client.post(f"/videos/{vid}/assistant", data={"mode": "thumbnail"}, follow_redirects=False)
+    location = r.headers["location"]
+    page = client.get(location).text
+    assert "PŁYNNIE?" in page and "Sprawdź na telefonie" in page
+    client.post(location + "/apply", data={"concept": "0"})
+
+    session.expire_all()
+    video = session.get(Video, vid)
+    assert "Miniatura: Rozmyty handheld" in video.notes
+    assert "- Tekst: PŁYNNIE?" in video.notes
+    script = scripts.load_script(session, video)
+    assert "- [ ] Miniatura (Rozmyty handheld): [do nagrania]" in script.section("08").row.body

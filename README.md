@@ -27,7 +27,8 @@ Mac musi być włączony i nie uśpiony.
 ## Asystenci (Claude)
 
 Asystent researchu (zakładka „Research”) i asystent scenariusza (zakładka „Asystent”) korzystają
-z Claude. Propozycje asystenta scenariusza trzeba przyjąć na podglądzie, zanim trafią do scenariusza.
+z Claude. Asystent układa konspekt, proponuje tezę, hooki i miniaturę oraz robi kontrolę jakości.
+Propozycje asystenta scenariusza trzeba przyjąć na podglądzie, zanim trafią do scenariusza.
 
 ### Przez abonament Claude (domyślnie)
 

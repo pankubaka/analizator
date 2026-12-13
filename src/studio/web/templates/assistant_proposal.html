@@ -94,6 +94,37 @@
   </div>
 </form>
 
+{% elif run.mode.value == 'thumbnail' %}
+<form method="post" action="/videos/{{ video.id }}/assistant/{{ run.id }}/apply" class="proposal">
+  <div class="thumb-grid">
+  {% for c in answer.concepts %}
+  <label class="panel option thumb-option">
+    <input type="radio" name="concept" value="{{ loop.index0 }}">
+    <div>
+      <div class="thumb-mock" aria-hidden="true">
+        <span class="thumb-visual">{{ c.main_visual }}</span>
+        {% if c.text %}<span class="thumb-text">{{ c.text }}</span>{% endif %}
+        {% if c.face %}<span class="thumb-face">🙂 {{ c.face }}</span>{% endif %}
+      </div>
+      <strong>{{ c.name }}</strong>
+      <dl class="arg-dl">
+        <dt>Układ</dt><dd>{{ c.composition }}</dd>
+        {% if c.colors %}<dt>Kolory</dt><dd>{{ c.colors }}</dd>{% endif %}
+        {% if c.footage %}<dt>Do zrobienia</dt><dd>{{ c.footage }}</dd>{% endif %}
+        {% if c.why %}<dt>Dlaczego</dt><dd>{{ c.why }}</dd>{% endif %}
+      </dl>
+    </div>
+  </label>
+  {% endfor %}
+  </div>
+  {% if answer.tips %}<section class="panel"><h3>Wskazówki</h3><ul>{% for t in answer.tips %}<li>{{ t }}</li>{% endfor %}</ul></section>{% endif %}
+  <p class="muted small">Wybrany pomysł trafi do notatek na karcie filmu, a potrzebne ujęcie na listę w sekcji 08.</p>
+  <div class="actions sticky-actions">
+    <button class="btn primary">Zapisz wybrany pomysł</button>
+    <a class="btn" href="/videos/{{ video.id }}/assistant">Odrzuć</a>
+  </div>
+</form>
+
 {% elif run.mode.value == 'qa' %}
 {% if answer.summary %}<p class="panel qa-summary">{{ answer.summary }}</p>{% endif %}
 <ul class="checks qa">

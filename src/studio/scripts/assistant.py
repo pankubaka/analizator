@@ -84,10 +84,27 @@ class QAAnswer(BaseModel):
     summary: str = ""
 
 
+class ThumbnailConcept(BaseModel):
+    name: str  # 2-4 words, e.g. "Rozmyty handheld"
+    composition: str  # where things are: left/right, foreground/background
+    main_visual: str  # the one image that carries the thumbnail
+    text: str = ""  # on-thumbnail text, max ~4 words, may be empty
+    face: str = ""  # Kuba's expression / gesture, or empty when no face
+    colors: str = ""
+    footage: str = ""  # what to shoot or capture for it
+    why: str = ""  # how it connects to the hook and thesis
+
+
+class ThumbnailAnswer(BaseModel):
+    concepts: list[ThumbnailConcept] = []
+    tips: list[str] = []
+
+
 ANSWER_MODELS: dict[AssistantMode, type[BaseModel]] = {
     AssistantMode.OUTLINE: OutlineAnswer,
     AssistantMode.HOOKS: HooksAnswer,
     AssistantMode.QA: QAAnswer,
+    AssistantMode.THUMBNAIL: ThumbnailAnswer,
 }
 
 # --- prompts -------------------------------------------------------------------
@@ -202,6 +219,26 @@ Odpowiedz wyłącznie jednym blokiem JSON:
  "summary": "..."}
 """,
 }
+
+MODE_PROMPTS[AssistantMode.THUMBNAIL] = """\
+Zadanie: zaproponuj 3 różne układy miniaturki YouTube do tego materiału, na podstawie tezy, \
+hooka i najmocniejszych argumentów ze scenariusza.
+- Miniatura i tytuł działają razem: miniatura pokazuje emocję lub konflikt z hooka, nie \
+powtarza tytułu. Obietnica miniatury musi mieć pokrycie w materiale, bez clickbaitu.
+- Najwyżej 3 elementy, jeden główny obraz. Czytelna w małym rozmiarze na telefonie.
+- Tekst na miniaturze: 0–4 słowa po polsku, duże litery. Może być pusty.
+- Styl kanału Pan Kubaka: czerwony #f43130, czarny i biały, naklejkowy wygląd z grubym \
+czarnym obrysem, zaokrąglony krój napisów. Twarz autora z wyraźną emocją, gdy pasuje.
+- Główny obraz: konsola, akcesorium, kadr z gry lub porównanie, które autor rzeczywiście \
+ma albo może nagrać. Jeśli trzeba coś nagrać lub zrobić zdjęcie, opisz to w footage i \
+zacznij od [do nagrania].
+- Kierunki mają się różnić (np. emocja autora, porównanie przed/po, sam produkt/gra).
+- W tips daj 2–3 krótkie uwagi praktyczne (np. co sprawdzić w podglądzie na telefonie).
+
+Odpowiedz wyłącznie jednym blokiem JSON:
+{"concepts": [{"name": "...", "composition": "...", "main_visual": "...", "text": "...", \
+"face": "...", "colors": "...", "footage": "...", "why": "..."}], "tips": ["..."]}
+"""
 
 QA_EXTRA: dict[ContentType, str] = {
     ContentType.ACCESSORY: "8. Czy w werdykcie jest ujawnione źródło sprzętu i współpraca?\n",
@@ -505,6 +542,45 @@ def apply_hooks(
             changed += 1
     session.commit()
     return changed
+
+
+THUMBNAIL_NOTE = "Miniatura"
+
+
+def apply_thumbnail(
+    session: Session,
+    script: scripts.ScriptView,
+    answer: ThumbnailAnswer,
+    concept_index: int | None,
+) -> int:
+    """Save the chosen concept on the video card notes and as a shot in section 08."""
+    if concept_index is None or not 0 <= concept_index < len(answer.concepts):
+        return 0
+    concept = answer.concepts[concept_index]
+    video = script.video
+    parts = [f"{THUMBNAIL_NOTE}: {concept.name}", f"- Układ: {concept.composition}"]
+    parts.append(f"- Główny obraz: {concept.main_visual}")
+    if concept.text:
+        parts.append(f"- Tekst: {concept.text}")
+    if concept.face:
+        parts.append(f"- Twarz: {concept.face}")
+    if concept.colors:
+        parts.append(f"- Kolory: {concept.colors}")
+    block = "\n".join(parts)
+    notes = video.notes.rstrip()
+    video.notes = f"{notes}\n\n{block}" if notes else block
+    video.updated_at = utcnow()
+    session.add(video)
+    production = script.section("08")
+    if production:
+        shot = concept.footage.strip() or concept.main_visual.strip()
+        line = f"- [ ] Miniatura ({concept.name}): {shot}"
+        body = production.row.body.rstrip()
+        production.row.body = f"{body}\n{line}" if body else line
+        production.row.updated_at = utcnow()
+        session.add(production.row)
+    session.commit()
+    return 1
 
 
 def mark_applied(session: Session, run: AssistantRun) -> None:
