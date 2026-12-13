@@ -233,6 +233,7 @@ class AssistantMode(StrEnum):
     OUTLINE = "outline"  # notes -> section bodies and argument cards
     HOOKS = "hooks"  # thesis and hook proposals
     QA = "qa"  # quality check of the outline (skill section 9)
+    THUMBNAIL = "thumbnail"  # thumbnail layout ideas based on the script
 
     @property
     def label(self) -> str:
@@ -240,6 +241,7 @@ class AssistantMode(StrEnum):
             "outline": "Konspekt z notatek",
             "hooks": "Teza i hooki",
             "qa": "Kontrola jakości",
+            "thumbnail": "Pomysły na miniaturę",
         }[self.value]
 
 

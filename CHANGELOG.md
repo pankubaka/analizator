@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.0 — 2026-12-13
+- Asystent: „Zaproponuj miniaturę” — 3 różne układy miniatury na podstawie tezy, hooka i argumentów (główny obraz, tekst do 4 słów, emocja twarzy, kolory w stylu Pan Kubaka, potrzebne ujęcie), z podglądem 16:9 i wskazówkami. Dostępne, gdy scenariusz ma treść.
+- Wybrany pomysł zapisuje się w notatkach na karcie filmu, a potrzebne ujęcie trafia do listy w sekcji 08.
+
 ## 0.5.1 — 2026-12-13
 - Film na etapie „Pomysł” albo „Research” sam przechodzi do kolumny „Scenariusz”, gdy w scenariuszu pojawi się pierwsza treść (sekcje 00–07 albo karta argumentu), także po przyjęciu propozycji asystenta. Filmów z późniejszych etapów nie cofamy.
 
