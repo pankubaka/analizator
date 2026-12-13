@@ -1,6 +1,6 @@
 from sqlmodel import select
 
-from studio.models import Argument, ContentType, Tone, Video
+from studio.models import Argument, ContentType, Stage, Tone, Video
 from studio.scripts import service
 from studio.scripts.templates import TEMPLATES
 
@@ -167,3 +167,37 @@ def test_disclosure_check_only_for_accessories(session):
     service.create_script(session, video)
     labels = [c.label for c in service.checks(service.load_script(session, video))]
     assert "Ujawnienie źródła sprzętu w werdykcie" not in labels
+
+
+def test_outline_content_moves_early_video_to_script_stage(session):
+    video = Video(title="Recenzja Z", content_type=ContentType.GAME_REVIEW, stage=Stage.RESEARCH)
+    session.add(video)
+    session.commit()
+    session.refresh(video)
+    service.create_script(session, video)
+    script = service.load_script(session, video)
+    # The empty template (incl. the prefilled shot checklist) is not content yet.
+    assert not service.has_content(script)
+    assert not service.promote_to_script_stage(session, script)
+    assert video.stage == Stage.RESEARCH
+
+    hook = script.section("01")
+    service.save_form(
+        session, script, {f"section-{hook.row.id}": "- Proponowane otwarcie: Czy to działa?"}
+    )
+    assert service.promote_to_script_stage(session, script)
+    assert video.stage == Stage.SCRIPT
+
+
+def test_later_stage_is_never_moved_back(session):
+    video = Video(title="Recenzja W", content_type=ContentType.GAME_REVIEW, stage=Stage.EDITING)
+    session.add(video)
+    session.commit()
+    session.refresh(video)
+    service.create_script(session, video)
+    script = service.load_script(session, video)
+    argument = service.add_argument(session, script, script.section("04").row.id)
+    argument.observation = "Coś"
+    assert service.has_content(script)
+    assert not service.promote_to_script_stage(session, script)
+    assert video.stage == Stage.EDITING
