@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from sqlmodel import Session, col, delete, select
 
-from studio.models import Argument, ContentType, ScriptSection, Tone, Video, utcnow
+from studio.models import Argument, ContentType, ScriptSection, Stage, Tone, Video, utcnow
 from studio.research import service as research
 from studio.scripts.templates import (
     SHOTLIST_DEFAULTS,
@@ -314,6 +314,40 @@ def checks(script: ScriptView) -> list[Check]:
         )
     )
     return result
+
+
+# Stages before writing starts; a video in one of them moves to SCRIPT once it has an outline.
+EARLY_STAGES = {Stage.IDEA, Stage.RESEARCH}
+PRODUCTION_KEYS = {"08", "09"}
+
+
+def has_content(script: ScriptView) -> bool:
+    """True once anything is written in the outline (00–07) or an argument card.
+
+    Production sections 08–09 don't count: 08 starts with a prefilled shot checklist.
+    """
+    for section in script.sections:
+        if section.template.key not in PRODUCTION_KEYS and _filled(section.row.body):
+            return True
+        for argument in section.arguments:
+            if any(getattr(argument, name).strip() for name in ARGUMENT_FIELDS):
+                return True
+    return False
+
+
+def promote_to_script_stage(session: Session, script: ScriptView) -> bool:
+    """Move an idea/research video to the Scenariusz column when its outline has content.
+
+    Never moves a video backwards from later stages (recording, editing, ...).
+    """
+    video = script.video
+    if video.stage not in EARLY_STAGES or not has_content(script):
+        return False
+    video.stage = Stage.SCRIPT
+    video.updated_at = utcnow()
+    session.add(video)
+    session.commit()
+    return True
 
 
 # --- export ------------------------------------------------------------------

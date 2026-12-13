@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1 — 2026-12-13
+- Film na etapie „Pomysł” albo „Research” sam przechodzi do kolumny „Scenariusz”, gdy w scenariuszu pojawi się pierwsza treść (sekcje 00–07 albo karta argumentu), także po przyjęciu propozycji asystenta. Filmów z późniejszych etapów nie cofamy.
+
 ## 0.5.0 — 2026-12-13
 - Asystenci mogą działać przez abonament Claude: Studio wywołuje Claude Code (`claude -p`) zalogowany kontem autora, z własnym promptem systemowym, schematem JSON odpowiedzi, bez narzędzi (research: tylko WebSearch/WebFetch) i w pustym katalogu roboczym.
 - `STUDIO_LLM_BACKEND`: `auto` (domyślnie; Claude Code, jeśli jest zainstalowany), `claude_code` albo `api`. Zapytania z abonamentu oznaczone „w abonamencie” zamiast kosztu.

@@ -312,6 +312,7 @@ async def script_save(request: Request, session: SessionDep, video_id: int):
         anchor = f"#arg-{target}"
     elif form.get("anchor", "").startswith("#"):
         anchor = form["anchor"]
+    scripts.promote_to_script_stage(session, script)
     saved = "?saved=1" if action == "save" else ""
     return RedirectResponse(f"/videos/{video_id}/script{saved}{anchor}", status_code=303)
 
@@ -524,4 +525,7 @@ async def assistant_apply(request: Request, session: SessionDep, video_id: int, 
             _int_or_none(form.get("hook")),
         )
     assistant.mark_applied(session, run)
+    reloaded = scripts.load_script(session, video)
+    if reloaded is not None:
+        scripts.promote_to_script_stage(session, reloaded)
     return RedirectResponse(f"/videos/{video_id}/script?saved=1", status_code=303)
