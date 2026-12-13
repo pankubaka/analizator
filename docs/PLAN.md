@@ -14,7 +14,7 @@ Uzgodniony z właścicielem 13.12.2026. Analizator retencji (SPEC.md) jest dodat
 3. **Research podpięty pod film** ✅ (v0.3.0)
    Notatki, linki, pomiary, fakty (cena z datą, wersja gry, łatki) ze źródłem i statusem
    weryfikacji. Asystent Claude z wyszukiwaniem w sieci. Wpis z researchu można przypiąć do argumentu.
-4. **Asystent scenariusza**
+4. **Asystent scenariusza** ✅ (v0.4.0)
    Luźne notatki → konspekt według schematu, propozycje tezy i hooków, kontrola jakości.
 
 Później: synchronizacja z YouTube (ID filmu jest już w modelu), analizator retencji (SPEC.md).

@@ -13,6 +13,8 @@ from studio.config import settings
 from studio.db import get_session
 from studio.models import (
     TYPE_FIELDS,
+    AssistantMode,
+    AssistantRun,
     ContentType,
     Priority,
     ResearchItem,
@@ -25,6 +27,7 @@ from studio.models import (
 )
 from studio.research import service as research
 from studio.research.assistant import SUGGESTIONS
+from studio.scripts import assistant
 from studio.scripts import service as scripts
 from studio.scripts.templates import template_for
 
@@ -35,6 +38,7 @@ templates.env.globals.update(
     Stage=Stage,
     Priority=Priority,
     Tone=Tone,
+    AssistantMode=AssistantMode,
     ResearchKind=ResearchKind,
     ResearchStatus=ResearchStatus,
     cheat_sheet_lines=scripts.cheat_sheet_lines,
@@ -227,6 +231,7 @@ def delete_video(session: SessionDep, video_id: int):
     video = _get_video(session, video_id)
     scripts.delete_script(session, video)
     research.delete_for_video(session, video)
+    assistant.delete_for_video(session, video)
     session.delete(video)
     session.commit()
     return RedirectResponse("/board", status_code=303)
@@ -405,3 +410,103 @@ def research_delete(session: SessionDep, video_id: int, item_id: int):
     session.delete(_get_item(session, video, item_id))
     session.commit()
     return RedirectResponse(f"/videos/{video_id}/research", status_code=303)
+
+
+# --- script assistant ----------------------------------------------------------
+
+
+def _get_run(session: Session, video: Video, run_id: int) -> AssistantRun:
+    run = session.get(AssistantRun, run_id)
+    if run is None or run.video_id != video.id:
+        raise HTTPException(404, "Nie ma takiej propozycji")
+    return run
+
+
+@app.get("/videos/{video_id}/assistant", response_class=HTMLResponse)
+def assistant_view(request: Request, session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    script = scripts.load_script(session, video)
+    return templates.TemplateResponse(
+        request,
+        "assistant.html",
+        {
+            "video": video,
+            "script": script,
+            "runs": assistant.last_runs(session, video),
+            "model": settings.model,
+            "page": None,
+            "tab": "assistant",
+        },
+    )
+
+
+@app.post("/videos/{video_id}/assistant")
+async def assistant_run(request: Request, session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    form = await request.form()
+    try:
+        mode = AssistantMode(str(form.get("mode", "")))
+    except ValueError as exc:
+        raise HTTPException(422, "Nieznany tryb asystenta") from exc
+    notes = str(form.get("notes", "")).strip()
+    if mode == AssistantMode.OUTLINE and not notes:
+        raise HTTPException(422, "Wklej notatki, z których mam ułożyć konspekt")
+    scripts.create_script(session, video)  # proposals need sections to land in
+    run = assistant.run_assistant(session, video, mode, notes, settings)
+    return RedirectResponse(f"/videos/{video_id}/assistant/{run.id}", status_code=303)
+
+
+@app.get("/videos/{video_id}/assistant/{run_id}", response_class=HTMLResponse)
+def assistant_proposal(request: Request, session: SessionDep, video_id: int, run_id: int):
+    video = _get_video(session, video_id)
+    run = _get_run(session, video, run_id)
+    script = scripts.load_script(session, video)
+    answer = assistant.load_answer(run)
+    context = {
+        "video": video,
+        "run": run,
+        "answer": answer,
+        "script": script,
+        "page": None,
+        "tab": "assistant",
+    }
+    if run.mode == AssistantMode.OUTLINE and answer is not None and script is not None:
+        context["changes"] = assistant.section_changes(script, answer)
+        context["targets"] = [
+            assistant.argument_target(script, a.section_key) for a in answer.arguments
+        ]
+    return templates.TemplateResponse(request, "assistant_proposal.html", context)
+
+
+def _int_or_none(value: object) -> int | None:
+    text = str(value or "")
+    return int(text) if text.isdigit() else None
+
+
+@app.post("/videos/{video_id}/assistant/{run_id}/apply")
+async def assistant_apply(request: Request, session: SessionDep, video_id: int, run_id: int):
+    video = _get_video(session, video_id)
+    run = _get_run(session, video, run_id)
+    script = scripts.load_script(session, video)
+    answer = assistant.load_answer(run)
+    if script is None or answer is None or run.mode == AssistantMode.QA:
+        raise HTTPException(422, "Tej propozycji nie da się zastosować")
+    form = await request.form()
+    if isinstance(answer, assistant.OutlineAnswer):
+        assistant.apply_outline(
+            session,
+            script,
+            answer,
+            {str(k) for k in form.getlist("section")},
+            {int(i) for i in form.getlist("argument") if str(i).isdigit()},
+        )
+    elif isinstance(answer, assistant.HooksAnswer):
+        assistant.apply_hooks(
+            session,
+            script,
+            answer,
+            _int_or_none(form.get("thesis")),
+            _int_or_none(form.get("hook")),
+        )
+    assistant.mark_applied(session, run)
+    return RedirectResponse(f"/videos/{video_id}/script?saved=1", status_code=303)

@@ -227,3 +227,35 @@ class ResearchRun(SQLModel, table=True):
     error: str | None = None
     raw_response: str | None = None  # kept only when the answer could not be parsed
     created_at: datetime = Field(default_factory=utcnow)
+
+
+class AssistantMode(StrEnum):
+    OUTLINE = "outline"  # notes -> section bodies and argument cards
+    HOOKS = "hooks"  # thesis and hook proposals
+    QA = "qa"  # quality check of the outline (skill section 9)
+
+    @property
+    def label(self) -> str:
+        return {
+            "outline": "Konspekt z notatek",
+            "hooks": "Teza i hooki",
+            "qa": "Kontrola jakości",
+        }[self.value]
+
+
+class AssistantRun(SQLModel, table=True):
+    """One call of the script assistant. The proposal waits here until Kuba accepts it."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    video_id: int = Field(foreign_key="video.id", index=True)
+    mode: AssistantMode
+    notes: str = ""  # author's input (notes from playing, wishes)
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    result_json: str | None = None  # validated proposal
+    applied_at: datetime | None = None
+    error: str | None = None
+    raw_response: str | None = None  # kept only when the answer could not be parsed
+    created_at: datetime = Field(default_factory=utcnow)

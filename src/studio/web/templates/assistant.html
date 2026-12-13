@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Asystent · {{ video.title }} · Studio{% endblock %}
+{% block content %}
+{% include "_video_tabs.html" %}
+<div class="research-layout">
+  <div class="research-main">
+    <section class="panel assistant">
+      <h3>Asystent scenariusza</h3>
+      <p class="muted small">Claude tylko proponuje. Zanim cokolwiek trafi do scenariusza, zobaczysz podgląd i sam wybierzesz, co przyjąć. Twoje opinie zostają Twoje, braki dostaną znaczniki. Model: {{ model }}.</p>
+      <form method="post" action="/videos/{{ video.id }}/assistant" class="assistant-form">
+        <label for="notes"><strong>Notatki</strong> <span class="muted small">luźne hasła, dyktowane przemyślenia, transkrypcja, pomiary, lista klipów</span></label>
+        <textarea name="notes" id="notes" rows="10" placeholder="np. 12 h grania, handheld wyraźnie rozmyty w lesie, walka trochę ociężała, muzyka świetna, boss w świątyni to najlepszy moment…"></textarea>
+        <div class="assistant-actions">
+          <button class="btn primary" name="mode" value="outline">Ułóż konspekt z notatek</button>
+          <button class="btn" name="mode" value="hooks" formnovalidate>Zaproponuj tezę i hooki</button>
+          <button class="btn" name="mode" value="qa" formnovalidate>Sprawdź jakość konspektu</button>
+        </div>
+        <p class="muted small">Teza, hooki i kontrola jakości biorą pod uwagę obecny scenariusz, research i notatki (jeśli coś wpiszesz).</p>
+        <span class="muted small" id="assistant-wait" hidden>Myślę… to może potrwać do minuty.</span>
+      </form>
+    </section>
+  </div>
+  <aside class="research-side">
+    <section class="panel">
+      <h3>Ostatnie propozycje</h3>
+      {% if runs %}
+      <ul class="runs">{% for r in runs %}
+        <li><a href="/videos/{{ video.id }}/assistant/{{ r.id }}">{{ r.mode.label }}</a>
+          <span class="muted small">· {{ r.created_at.strftime('%d.%m %H:%M') }} · ${{ '%.3f'|format(r.cost_usd) }}{% if r.error %} · błąd{% elif r.applied_at %} · przyjęte{% endif %}</span></li>
+      {% endfor %}</ul>
+      {% else %}<p class="muted small">Jeszcze nic. Wklej notatki z grania albo testów i zacznij od konspektu.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const form = document.querySelector('.assistant-form');
+form.addEventListener('submit', (e) => {
+  const mode = e.submitter && e.submitter.value;
+  if (mode === 'outline' && !form.notes.value.trim()) { e.preventDefault(); form.notes.focus(); return; }
+  setTimeout(() => form.querySelectorAll('button').forEach(b => b.disabled = true));
+  document.getElementById('assistant-wait').hidden = false;
+});
+</script>
+{% endblock %}

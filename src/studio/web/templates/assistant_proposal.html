@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ run.mode.label }} · {{ video.title }} · Studio{% endblock %}
+{% block content %}
+{% include "_video_tabs.html" %}
+<p><a href="/videos/{{ video.id }}/assistant">← Asystent</a></p>
+<h2 class="proposal-title">{{ run.mode.label }}</h2>
+<p class="muted small">{{ run.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ run.model }} · koszt około ${{ '%.3f'|format(run.cost_usd) }}{% if run.applied_at %} · przyjęte {{ run.applied_at.strftime('%d.%m %H:%M') }}{% endif %}</p>
+{% if run.notes %}<details class="panel run-notes"><summary>Notatki, z których powstała propozycja</summary><pre class="notes-pre">{{ run.notes }}</pre></details>{% endif %}
+
+{% if run.error %}
+<p class="flash error">{{ run.error }}</p>
+{% if run.raw_response %}<details class="panel"><summary>Surowa odpowiedź</summary><pre class="notes-pre">{{ run.raw_response }}</pre></details>{% endif %}
+
+{% elif run.mode.value == 'outline' %}
+<form method="post" action="/videos/{{ video.id }}/assistant/{{ run.id }}/apply" class="proposal">
+  {% if answer.questions %}
+  <section class="panel questions">
+    <h3>Pytania do Ciebie</h3>
+    <ul>{% for q in answer.questions %}<li>{{ q }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {% set known = changes|selectattr('known')|list %}
+  <h3>Sekcje <span class="count">{{ known|length }}</span></h3>
+  {% if known|length < changes|length %}<p class="muted small">Pominięte propozycje: {{ changes|length - known|length }} (lista ujęć 08 składa się z kart, a pozostałych sekcji nie ma w szablonie).</p>{% endif %}
+  {% for c in known %}
+  <section class="panel change">
+    <label class="change-head">
+      <input type="checkbox" name="section" value="{{ c.key }}" checked>
+      <strong>{{ c.title }}</strong>
+    </label>
+    <div class="diff">
+      <div><div class="muted small">Teraz</div><pre>{{ c.current or '(pusto)' }}</pre></div>
+      <div><div class="muted small">Propozycja</div><pre class="proposed">{{ c.proposed }}</pre></div>
+    </div>
+  </section>
+  {% else %}<p class="muted">Bez zmian w sekcjach.</p>
+  {% endfor %}
+
+  <h3>Nowe karty argumentów <span class="count">{{ answer.arguments|length }}</span></h3>
+  {% for a in answer.arguments %}
+  {% set target = targets[loop.index0] %}
+  <section class="panel arg-card tone-{{ a.tone }}">
+    <label class="change-head">
+      <input type="checkbox" name="argument" value="{{ loop.index0 }}" {{ 'checked' if target else 'disabled' }}>
+      <span class="badge">{{ Tone(a.tone).label }}</span>
+      <strong>{{ a.observation }}</strong>
+      <span class="muted small">→ {{ target.title if target else 'brak sekcji z kartami' }}</span>
+    </label>
+    <dl class="arg-dl">
+      <dt>Przykład</dt><dd>{{ a.example or '—' }}</dd>
+      <dt>Wniosek</dt><dd>{{ a.conclusion or '—' }}</dd>
+      <dt>Gdzie to widać</dt><dd>{{ a.footage or '—' }}</dd>
+    </dl>
+  </section>
+  {% else %}<p class="muted">Bez nowych kart.</p>
+  {% endfor %}
+
+  <div class="actions sticky-actions">
+    <button class="btn primary">Przyjmij zaznaczone</button>
+    <a class="btn" href="/videos/{{ video.id }}/assistant">Odrzuć</a>
+  </div>
+</form>
+
+{% elif run.mode.value == 'hooks' %}
+<form method="post" action="/videos/{{ video.id }}/assistant/{{ run.id }}/apply" class="proposal">
+  <h3>Teza</h3>
+  {% for t in answer.theses %}
+  <label class="panel option">
+    <input type="radio" name="thesis" value="{{ loop.index0 }}">
+    <div><strong>{{ t.thesis }}</strong>
+      {% if t.guiding_question %}<div>Pytanie przewodnie: {{ t.guiding_question }}</div>{% endif %}
+      {% if t.why %}<div class="muted small">{{ t.why }}</div>{% endif %}</div>
+  </label>
+  {% endfor %}
+  <label class="option-none"><input type="radio" name="thesis" value="" checked> zostaw obecną tezę</label>
+
+  <h3>Hooki</h3>
+  {% for h in answer.hooks %}
+  <label class="panel option">
+    <input type="radio" name="hook" value="{{ loop.index0 }}">
+    <div><span class="badge">{{ h.direction }}</span>
+      <p class="hook-text">„{{ h.text }}”</p>
+      {% if h.promise %}<div><span class="muted small">Obietnica:</span> {{ h.promise }}</div>{% endif %}
+      {% if h.footage %}<div><span class="muted small">Ujęcie:</span> {{ h.footage }}</div>{% endif %}
+      {% if h.payoff %}<div><span class="muted small">Domknięcie w werdykcie:</span> {{ h.payoff }}</div>{% endif %}</div>
+  </label>
+  {% endfor %}
+  <label class="option-none"><input type="radio" name="hook" value="" checked> zostaw obecny hook</label>
+
+  <div class="actions sticky-actions">
+    <button class="btn primary">Wpisz wybrane do scenariusza</button>
+    <a class="btn" href="/videos/{{ video.id }}/assistant">Odrzuć</a>
+  </div>
+</form>
+
+{% elif run.mode.value == 'qa' %}
+{% if answer.summary %}<p class="panel qa-summary">{{ answer.summary }}</p>{% endif %}
+<ul class="checks qa">
+  {% for item in answer.items %}
+  <li class="{{ 'ok' if item.ok else 'todo' }}">
+    <span class="check-icon">{{ '✓' if item.ok else '!' }}</span>
+    <div><strong>{{ item.criterion }}</strong>{% if item.section_key %} <span class="badge">sekcja {{ item.section_key }}</span>{% endif %}
+      {% if item.comment %}<div class="small">{{ item.comment }}</div>{% endif %}</div>
+  </li>
+  {% endfor %}
+</ul>
+<p><a class="btn" href="/videos/{{ video.id }}/script">Otwórz scenariusz</a></p>
+{% endif %}
+{% endblock %}
