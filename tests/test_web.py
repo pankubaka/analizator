@@ -127,3 +127,49 @@ def test_script_flow(client, session):
 
     client.post(f"/videos/{vid}/delete")
     assert client.get(f"/videos/{vid}/script").status_code == 404
+
+
+def test_research_flow(client, session, monkeypatch):
+    import json
+
+    from studio.research import assistant
+
+    video = Video(title="Test pada", content_type=ContentType.ACCESSORY)
+    session.add(video)
+    session.commit()
+    vid = video.id
+
+    page = client.get(f"/videos/{vid}/research")
+    assert page.status_code == 200
+    assert "Cena w PLN i gdzie kupić w Polsce" in page.text
+
+    r = client.post(
+        f"/videos/{vid}/research",
+        data={"title": "Własny pomiar baterii", "kind": "measurement", "status": "own"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    assert "Własny pomiar baterii" in client.get(f"/videos/{vid}/research").text
+
+    def fake_run(question, video, settings, client=None, today=None):
+        return assistant.AssistantResult(
+            answer=assistant.AssistantAnswer.model_validate(
+                json.loads(
+                    '{"facts": [{"title": "Cena 199 zł", "source_url": "https://example.com"}]}'
+                )
+            ),
+            input_tokens=10,
+            output_tokens=10,
+        )
+
+    monkeypatch.setattr("studio.research.service.run_research", fake_run)
+    r = client.post(
+        f"/videos/{vid}/research/ask", data={"question": "cena"}, follow_redirects=False
+    )
+    assert "?run=" in r.headers["location"]
+    page = client.get(r.headers["location"])
+    assert "Cena 199 zł" in page.text
+    assert "Dodano wpisy: 1" in page.text
+
+    client.post(f"/videos/{vid}/script/create")
+    assert client.get(f"/videos/{vid}/script").status_code == 200

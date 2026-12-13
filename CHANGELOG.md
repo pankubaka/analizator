@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+- Research przy filmie (zakładka „Research”): fakty, notatki, linki, pomiary i cytaty ze źródłem, statusem (do sprawdzenia / zweryfikowane / własne) i datą sprawdzenia.
+- Przypinanie wpisów do kart argumentów; przypięte wpisy widać w edytorze scenariusza i na ściądze (niezweryfikowane z dopiskiem [do sprawdzenia]).
+- Asystent researchu: Claude z wyszukiwaniem w sieci zapisuje fakty ze źródłami jako „do sprawdzenia”, z podpowiedziami pytań zależnymi od typu materiału, logiem zapytań i szacunkiem kosztu. Odpowiedź walidowana jako JSON, jedna próba naprawy, potem zapis surowej odpowiedzi.
+- Konfiguracja: `STUDIO_MODEL` (domyślnie `claude-sonnet-5-5`), `STUDIO_RESEARCH_MAX_SEARCHES`.
+
 ## 0.2.0 — 2026-12-13
 - Edytor scenariusza w karcie filmu (zakładka „Scenariusz”), tworzony z szablonu zależnego od typu materiału.
 - Szablon recenzji gry według schematu `game-review-planner`: sekcje 00–09, podpowiedzi do uzupełnienia, udział czasu, sekcje poza narracją.
