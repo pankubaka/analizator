@@ -14,12 +14,26 @@ dependencies = [
     "uvicorn>=0.56.0",
 ]
 
+[project.optional-dependencies]
+# Video Retention Analyzer (SPEC.md): heavy media/ML deps, install with `uv sync --extra analyzer`
+analyzer = [
+    "faster-whisper>=1.2.1",
+    "numpy>=2.5.5",
+    "rapidocr-onnxruntime>=1.4.4",
+    "scenedetect[opencv-headless]>=0.7.4",
+    "scipy>=1.18.1",
+]
+
 [project.scripts]
 studio = "studio.cli:app"
+vra = "vra.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.11.32,<0.12.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = ["studio", "vra"]
 
 [dependency-groups]
 dev = [
@@ -35,5 +49,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["studio", "vra"]
+known-local-folder = ["vra_helpers", "vra_sample"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["media: needs ffmpeg/ffprobe on PATH"]

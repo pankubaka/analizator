@@ -31,7 +31,7 @@ Pełna specyfikacja analizatora i etapy: **SPEC.md**. Przed rozpoczęciem pracy 
 ## Komendy
 
 ```bash
-uv sync                                  # instalacja zależności
+uv sync --extra analyzer                 # instalacja zależności (z analizatorem)
 uv run vra auth youtube                  # jednorazowy OAuth (zapisuje token do ~/.vra/)
 uv run vra analyze --youtube <VIDEO_ID> --file path/to/master.mp4
 uv run vra analyze --file reel.mp4 --curve-image ig_retention.png --platform instagram
