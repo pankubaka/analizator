@@ -12,7 +12,7 @@
   <div class="research-main">
     <section class="panel assistant">
       <h3>Asystent researchu</h3>
-      <p class="muted small">Claude przeszuka sieć i zapisze fakty ze źródłami jako „do sprawdzenia”. Model: {{ model }}, do {{ max_searches }} wyszukiwań na zapytanie.</p>
+      <p class="muted small">Claude przeszuka sieć i zapisze fakty ze źródłami jako „do sprawdzenia”. Przez: {{ backend_label() }}, do {{ max_searches }} wyszukiwań na zapytanie.</p>
       <form method="post" action="/videos/{{ video.id }}/research/ask" id="ask-form">
         <textarea name="question" rows="2" required placeholder="Czego szukasz? np. aktualna cena w polskim eShopie">{{ request.query_params.get('q', '') }}</textarea>
         <div class="suggestions">
@@ -25,7 +25,7 @@
         {% if current_run.error %}
         <p class="flash error">{{ current_run.error }}</p>
         {% else %}
-        <p class="flash">Dodano wpisy: {{ current_run.items_added }}. Koszt około ${{ '%.3f'|format(current_run.cost_usd) }} ({{ current_run.web_searches }} wyszukiwań).</p>
+        <p class="flash">Dodano wpisy: {{ current_run.items_added }}. {{ cost_label(current_run)|capitalize }} ({{ current_run.web_searches }} wyszukiwań).</p>
         {% endif %}
       {% endif %}
     </section>
@@ -87,7 +87,7 @@
     {% if runs %}
     <section class="panel">
       <h3>Ostatnie zapytania</h3>
-      <ul class="runs">{% for r in runs %}<li><span>{{ r.question }}</span> <span class="muted small">· wpisy: {{ r.items_added }} · ${{ '%.3f'|format(r.cost_usd) }}{% if r.error %} · błąd{% endif %}</span></li>{% endfor %}</ul>
+      <ul class="runs">{% for r in runs %}<li><span>{{ r.question }}</span> <span class="muted small">· wpisy: {{ r.items_added }} · {{ cost_label(r) }}{% if r.error %} · błąd{% endif %}</span></li>{% endfor %}</ul>
     </section>
     {% endif %}
   </aside>

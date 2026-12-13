@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0 — 2026-12-13
+- Asystenci mogą działać przez abonament Claude: Studio wywołuje Claude Code (`claude -p`) zalogowany kontem autora, z własnym promptem systemowym, schematem JSON odpowiedzi, bez narzędzi (research: tylko WebSearch/WebFetch) i w pustym katalogu roboczym.
+- `STUDIO_LLM_BACKEND`: `auto` (domyślnie; Claude Code, jeśli jest zainstalowany), `claude_code` albo `api`. Zapytania z abonamentu oznaczone „w abonamencie” zamiast kosztu.
+- Poprawka: `ANTHROPIC_API_KEY` z pliku `.env` jest teraz faktycznie używany przez tryb API.
+
 ## 0.4.0 — 2026-12-13
 - Asystent scenariusza (zakładka „Asystent”) według zasad `game-review-planner`, z regułami dla akcesoriów i felietonów:
   - konspekt z notatek: nowa treść sekcji i nowe karty argumentów, pytania do autora;

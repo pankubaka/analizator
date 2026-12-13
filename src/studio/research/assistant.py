@@ -101,11 +101,11 @@ def run_research(
 ) -> llm.LLMResult[AssistantAnswer]:
     """Ask Claude (with web search) for sourced facts. Never raises on API errors."""
     user = f"{video_context(video, today or date.today())}\n\nCzego szukam: {question}"
-    tools = [
-        {
-            "type": "web_search_20260318",
-            "name": "web_search",
-            "max_uses": settings.research_max_searches,
-        }
-    ]
-    return llm.ask_json(SYSTEM_PROMPT, user, AssistantAnswer, settings, client, tools=tools)
+    return llm.ask_json(
+        SYSTEM_PROMPT,
+        user,
+        AssistantAnswer,
+        settings,
+        client,
+        web_searches=settings.research_max_searches,
+    )

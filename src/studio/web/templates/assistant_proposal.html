@@ -4,7 +4,7 @@
 {% include "_video_tabs.html" %}
 <p><a href="/videos/{{ video.id }}/assistant">← Asystent</a></p>
 <h2 class="proposal-title">{{ run.mode.label }}</h2>
-<p class="muted small">{{ run.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ run.model }} · koszt około ${{ '%.3f'|format(run.cost_usd) }}{% if run.applied_at %} · przyjęte {{ run.applied_at.strftime('%d.%m %H:%M') }}{% endif %}</p>
+<p class="muted small">{{ run.created_at.strftime('%d.%m.%Y %H:%M') }} · {{ run.model.removeprefix('claude-code:') }} · {{ cost_label(run) }}{% if run.applied_at %} · przyjęte {{ run.applied_at.strftime('%d.%m %H:%M') }}{% endif %}</p>
 {% if run.notes %}<details class="panel run-notes"><summary>Notatki, z których powstała propozycja</summary><pre class="notes-pre">{{ run.notes }}</pre></details>{% endif %}
 
 {% if run.error %}

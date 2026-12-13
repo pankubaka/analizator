@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlmodel import Session
 
-from studio import tracker
+from studio import llm, tracker
 from studio.config import settings
 from studio.db import get_session
 from studio.models import (
@@ -32,6 +32,21 @@ from studio.scripts import service as scripts
 from studio.scripts.templates import template_for
 
 HERE = Path(__file__).parent
+
+
+def cost_label(run) -> str:
+    """'w abonamencie' for Claude Code runs, otherwise the API cost estimate."""
+    if run.model.startswith(llm.SUBSCRIPTION_PREFIX):
+        return "w abonamencie"
+    return f"koszt około ${run.cost_usd:.3f}"
+
+
+def backend_label() -> str:
+    if llm.resolve_backend(settings) == "claude_code":
+        return f"abonament Claude przez Claude Code, model {settings.model}"
+    return f"Claude API (płatne za tokeny), model {settings.model}"
+
+
 templates = Jinja2Templates(directory=HERE / "templates")
 templates.env.globals.update(
     ContentType=ContentType,
@@ -42,6 +57,8 @@ templates.env.globals.update(
     ResearchKind=ResearchKind,
     ResearchStatus=ResearchStatus,
     cheat_sheet_lines=scripts.cheat_sheet_lines,
+    cost_label=cost_label,
+    backend_label=backend_label,
     TYPE_FIELDS=TYPE_FIELDS,
     today=date.today,
 )
@@ -360,7 +377,6 @@ def research_view(request: Request, session: SessionDep, video_id: int):
             "suggestions": SUGGESTIONS[video.content_type],
             "runs": runs,
             "current_run": current_run,
-            "model": settings.model,
             "max_searches": settings.research_max_searches,
             "page": None,
             "tab": "research",
@@ -433,7 +449,6 @@ def assistant_view(request: Request, session: SessionDep, video_id: int):
             "video": video,
             "script": script,
             "runs": assistant.last_runs(session, video),
-            "model": settings.model,
             "page": None,
             "tab": "assistant",
         },
