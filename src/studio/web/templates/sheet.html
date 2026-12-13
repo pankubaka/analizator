@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Ściąga · {{ video.title }} · Studio{% endblock %}
+{% block content %}
+<div class="no-print">{% include "_video_tabs.html" %}</div>
+<article class="sheet">
+  <h1 class="print-only">{{ video.title }}</h1>
+  {% for s in script.sections if s.template.narrated %}
+  {% set lines = cheat_sheet_lines(s.row.body) %}
+  <section class="sheet-section {{ 'emph' if s.template.key in ('01', '07') }}">
+    <h2>{{ s.template.title }}{% if s.template.share %} <span class="muted">{{ s.template.share }}</span>{% endif %}</h2>
+    {% if lines %}<ul>{% for l in lines %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}
+    {% if s.arguments %}
+    <ul class="sheet-args">
+      {% for a in s.arguments %}
+      <li class="tone-{{ a.tone.value }}">
+        <strong>{{ a.observation or '…' }}</strong>{% if a.conclusion %} → {{ a.conclusion }}{% endif %}
+        {% if a.example %}<div class="ex">np. {{ a.example }}</div>{% endif %}
+        {% if a.footage %}<div class="shot">🎬 {{ a.footage }}</div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if not lines and not s.arguments %}<p class="muted">[pusto]</p>{% endif %}
+  </section>
+  {% endfor %}
+  {% if shots %}
+  <section class="sheet-section production">
+    <h2>Lista ujęć</h2>
+    <ul class="shots">{% for sh in shots %}<li class="{{ 'done' if sh.done }}">{{ '☑' if sh.done else '☐' }} {{ sh.text }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  <p class="no-print"><button class="btn" onclick="window.print()">Drukuj / PDF</button></p>
+</article>
+{% endblock %}

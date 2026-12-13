@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Nowy film' if is_new else video.title }} · Studio{% endblock %}
 {% block content %}
+{% if not is_new %}{% include "_video_tabs.html" %}{% endif %}
 <form class="video-form" method="post" action="{{ '/videos' if is_new else '/videos/' ~ video.id }}">
   {% if request.query_params.get('saved') %}<p class="flash">Zapisano.</p>{% endif %}
   <label class="wide">Tytuł roboczy

@@ -75,3 +75,55 @@ def test_delete(client, session):
     client.post(f"/videos/{video_id}/delete")
     session.expire_all()
     assert session.get(Video, video_id) is None
+
+
+def test_script_flow(client, session):
+    video = Video(title="Recenzja Metroid", content_type=ContentType.GAME_REVIEW)
+    session.add(video)
+    session.commit()
+    vid = video.id
+
+    page = client.get(f"/videos/{vid}/script")
+    assert "Utwórz scenariusz" in page.text
+
+    client.post(f"/videos/{vid}/script/create")
+    page = client.get(f"/videos/{vid}/script")
+    assert "03. Doświadczenie z rozgrywki" in page.text
+    assert "Ten film nie ma jeszcze scenariusza" not in page.text
+
+    import re
+
+    section_04 = re.search(r'id="sec-04".*?name="section-(\d+)"', page.text, re.S).group(1)
+    r = client.post(
+        f"/videos/{vid}/script",
+        data={"action": f"add_arg:{section_04}"},
+        follow_redirects=False,
+    )
+    assert "#arg-" in r.headers["location"]
+    arg_id = r.headers["location"].rsplit("#arg-", 1)[1]
+
+    hook_id = re.search(r'id="sec-01".*?name="section-(\d+)"', page.text, re.S).group(1)
+    client.post(
+        f"/videos/{vid}/script",
+        data={
+            "action": "save",
+            f"section-{hook_id}": "- Proponowane otwarcie: Czy warto czekać 18 lat?",
+            f"arg-{arg_id}-observation": "Piękne lokacje",
+            f"arg-{arg_id}-tone": "plus",
+            f"arg-{arg_id}-footage": "[do nagrania] panorama dżungli",
+        },
+    )
+    page = client.get(f"/videos/{vid}/script")
+    assert "Piękne lokacje" in page.text
+    assert "Do nagrania" in page.text
+
+    sheet = client.get(f"/videos/{vid}/script/sheet")
+    assert "Czy warto czekać 18 lat?" in sheet.text
+    assert "Platforma:" not in sheet.text  # empty prompts are hidden
+
+    md = client.get(f"/videos/{vid}/script.md")
+    assert md.headers["content-type"].startswith("text/markdown")
+    assert "Piękne lokacje" in md.text
+
+    client.post(f"/videos/{vid}/delete")
+    assert client.get(f"/videos/{vid}/script").status_code == 404
