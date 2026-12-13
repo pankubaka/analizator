@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Kalendarz · Studio{% endblock %}
+{% block content %}
+{% set tq = '&type=' ~ active_type.value if active_type else '' %}
+<div class="cal-head">
+  <a class="btn" href="/calendar?year={{ prev[0] }}&month={{ prev[1] }}{{ tq }}">←</a>
+  <h2>{{ month_name }} {{ year }}</h2>
+  <a class="btn" href="/calendar?year={{ next[0] }}&month={{ next[1] }}{{ tq }}">→</a>
+  <a class="btn ghost" href="/calendar{{ '?' ~ tq[1:] if tq }}">Dziś</a>
+</div>
+<div class="calendar">
+  {% for name in weekday_names %}<div class="dow">{{ name }}</div>{% endfor %}
+  {% for week in weeks %}{% for day in week %}
+  <div class="day {{ 'other' if day.month != month }} {{ 'today' if day == today() }} {{ 'has' if by_day.get(day) }}">
+    <span class="num">{{ day.day }}<span class="dow-inline"> {{ weekday_names[day.weekday()] }}</span></span>
+    {% for v in by_day.get(day, []) %}
+    <a class="event type-{{ v.content_type.value }} {{ 'done' if v.stage.value == 'published' }}" href="/videos/{{ v.id }}" title="{{ v.stage.label }}">{{ v.title }}</a>
+    {% endfor %}
+  </div>
+  {% endfor %}{% endfor %}
+</div>
+{% if unscheduled %}
+<section class="unscheduled">
+  <h3>W produkcji, bez daty publikacji</h3>
+  <ul>{% for v in unscheduled %}<li><a href="/videos/{{ v.id }}">{{ v.title }}</a> <span class="muted">· {{ v.stage.label }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

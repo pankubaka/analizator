@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Tablica · Studio{% endblock %}
+{% block content %}
+<div class="board">
+  {% for stage, videos in columns.items() %}
+  <section class="column" data-stage="{{ stage.value }}">
+    <header class="column-head">
+      <h2>{{ stage.label }}</h2><span class="count">{{ videos|length }}</span>
+      <a class="add" href="/videos/new?stage={{ stage.value }}{{ '&type=' ~ active_type.value if active_type }}" title="Dodaj film do etapu">+</a>
+    </header>
+    <div class="column-body">
+      {% for v in videos %}{% include "_card.html" %}{% else %}<p class="empty">Pusto</p>{% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+// Desktop drag & drop between columns; on touch devices the per-card select is used instead.
+let dragged = null;
+document.querySelectorAll('.card').forEach(card => {
+  card.addEventListener('dragstart', e => { dragged = card; card.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+  card.addEventListener('dragend', () => { card.classList.remove('dragging'); dragged = null; });
+});
+document.querySelectorAll('.column').forEach(col => {
+  col.addEventListener('dragover', e => { e.preventDefault(); col.classList.add('over'); });
+  col.addEventListener('dragleave', () => col.classList.remove('over'));
+  col.addEventListener('drop', async e => {
+    e.preventDefault(); col.classList.remove('over');
+    if (!dragged) return;
+    const body = new FormData(); body.append('stage', col.dataset.stage);
+    const res = await fetch(`/videos/${dragged.dataset.id}/stage`, {method: 'POST', body, headers: {'X-Requested-With': 'fetch'}});
+    if (res.ok) location.reload();
+  });
+});
+</script>
+{% endblock %}

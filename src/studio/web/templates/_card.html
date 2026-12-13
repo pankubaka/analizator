@@ -1,0 +1,17 @@
+<article class="card type-{{ v.content_type.value }}" draggable="true" data-id="{{ v.id }}">
+  <a class="card-title" href="/videos/{{ v.id }}">{{ v.title }}</a>
+  {% if v.subject %}<div class="card-subject">{{ v.subject }}</div>{% endif %}
+  <div class="card-meta">
+    <span class="badge type-{{ v.content_type.value }}">{{ v.content_type.label }}</span>
+    {% if v.priority.value == 'high' %}<span class="badge badge-high">Wysoki</span>{% endif %}
+    {% if v.planned_publish_date %}
+      <span class="date {{ 'overdue' if v.planned_publish_date < today() and v.stage.value != 'published' }}">{{ v.planned_publish_date.strftime('%d.%m') }}</span>
+    {% endif %}
+  </div>
+  <form class="move" method="post" action="/videos/{{ v.id }}/stage">
+    <input type="hidden" name="next" value="{{ request.url.path }}{{ '?' ~ request.url.query if request.url.query }}">
+    <select name="stage" aria-label="Przenieś do etapu" onchange="this.form.submit()">
+      {% for s in Stage %}<option value="{{ s.value }}" {{ 'selected' if s == v.stage }}>{{ s.label }}</option>{% endfor %}
+    </select>
+  </form>
+</article>
