@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Scenariusz · {{ video.title }} · Studio{% endblock %}
+{% block content %}
+{% include "_video_tabs.html" %}
+
+{% if not script %}
+<section class="empty-script">
+  <h2>Ten film nie ma jeszcze scenariusza</h2>
+  <p>Utworzę konspekt z szablonu <strong>{{ template.name }}</strong>: {{ template.sections|length }} sekcji w stałej kolejności, z podpowiedziami do uzupełnienia i kartami argumentów.</p>
+  {% if template.provisional %}<p class="muted">To wstępny szablon. Dopracujemy go na podstawie Twoich materiałów.</p>{% endif %}
+  <ol class="outline-preview">
+    {% for s in template.sections %}<li><strong>{{ s.key }}. {{ s.title }}</strong>{% if s.share %} <span class="muted">· {{ s.share }}</span>{% endif %}{% if not s.narrated %} <span class="badge">poza narracją</span>{% endif %}</li>{% endfor %}
+  </ol>
+  <form method="post" action="/videos/{{ video.id }}/script/create"><button class="btn primary">Utwórz scenariusz</button></form>
+</section>
+{% else %}
+<div class="script-layout">
+  <form id="script-form" class="script-main" method="post" action="/videos/{{ video.id }}/script">
+    <input type="hidden" name="anchor" id="anchor" value="">
+    <div class="marker-bar">
+      <span class="muted">Wstaw znacznik:</span>
+      <button type="button" class="marker-btn m-uzupełnienia" data-marker="[do uzupełnienia]">do uzupełnienia</button>
+      <button type="button" class="marker-btn m-sprawdzenia" data-marker="[do sprawdzenia]">do sprawdzenia</button>
+      <button type="button" class="marker-btn m-nagrania" data-marker="[do nagrania]">do nagrania</button>
+    </div>
+    {% if request.query_params.get('saved') %}<p class="flash">Zapisano.</p>{% endif %}
+
+    {% for s in script.sections %}
+    <section class="script-section {{ 'production' if not s.template.narrated }}" id="sec-{{ s.template.key }}">
+      <header>
+        <h2>{{ s.title }}</h2>
+        {% if s.template.share %}<span class="badge">{{ s.template.share }}</span>{% endif %}
+        {% if not s.template.narrated %}<span class="badge">poza narracją</span>{% endif %}
+      </header>
+      {% if s.template.task %}<p class="task">{{ s.template.task }}</p>{% endif %}
+      {% if s.template.key == '08' %}<p class="task">Zaznacz gotowe ujęcia jako <code>- [x]</code>. Ujęcia z kart argumentów są w panelu „Lista ujęć”.</p>{% endif %}
+      <textarea name="section-{{ s.row.id }}" class="autogrow" rows="3" placeholder="{{ 'Notatki do sekcji (opcjonalnie). Główne argumenty dodaj jako karty poniżej.' if s.template.has_arguments else 'Notatki do sekcji' }}">{{ s.row.body }}</textarea>
+
+      {% if s.template.has_arguments %}
+      <div class="arguments">
+        {% if s.template.argument_hint %}<p class="task">{{ s.template.argument_hint }}</p>{% endif %}
+        {% for a in s.arguments %}
+        <article class="argument tone-{{ a.tone.value }}" id="arg-{{ a.id }}">
+          <div class="argument-head">
+            <select name="arg-{{ a.id }}-tone" aria-label="Rodzaj">
+              {% for t in Tone %}<option value="{{ t.value }}" {{ 'selected' if t == a.tone }}>{{ t.label }}</option>{% endfor %}
+            </select>
+            {% if not a.is_complete %}<span class="badge">niekompletny</span>{% endif %}
+            <span class="spacer"></span>
+            <button class="icon" name="action" value="up:{{ a.id }}" title="W górę" {{ 'disabled' if loop.first }}>↑</button>
+            <button class="icon" name="action" value="down:{{ a.id }}" title="W dół" {{ 'disabled' if loop.last }}>↓</button>
+            <button class="icon danger" name="action" value="del_arg:{{ a.id }}" title="Usuń argument" onclick="return confirm('Usunąć ten argument?')">✕</button>
+          </div>
+          <label>Obserwacja<textarea name="arg-{{ a.id }}-observation" class="autogrow" rows="1" placeholder="Co zauważyłeś?">{{ a.observation }}</textarea></label>
+          <label>Przykład<textarea name="arg-{{ a.id }}-example" class="autogrow" rows="1" placeholder="Konkretny moment, mechanika, pomiar">{{ a.example }}</textarea></label>
+          <label>Wniosek<textarea name="arg-{{ a.id }}-conclusion" class="autogrow" rows="1" placeholder="Jak to wpływa na gracza i tezę?">{{ a.conclusion }}</textarea></label>
+          <label>Gdzie to widać / materiał do montażu<textarea name="arg-{{ a.id }}-footage" class="autogrow" rows="1" placeholder="Klip, timecode albo [do nagrania] opis ujęcia">{{ a.footage }}</textarea></label>
+          <label class="check"><input type="checkbox" name="arg-{{ a.id }}-footage_done" {{ 'checked' if a.footage_done }}> Ujęcie gotowe</label>
+        </article>
+        {% endfor %}
+        <button class="btn" name="action" value="add_arg:{{ s.row.id }}">+ Dodaj argument</button>
+      </div>
+      {% endif %}
+    </section>
+    {% endfor %}
+
+    <div class="save-bar">
+      <button class="btn primary" name="action" value="save">Zapisz scenariusz</button>
+      <span class="muted save-hint">⌘S</span>
+      <span class="dirty-note" hidden>Niezapisane zmiany</span>
+    </div>
+  </form>
+
+  <aside class="script-side">
+    <section class="panel">
+      <h3>Spis</h3>
+      <ol class="toc">{% for s in script.sections %}<li><a href="#sec-{{ s.template.key }}">{{ s.title }}</a>{% if s.arguments %} <span class="muted">({{ s.arguments|length }})</span>{% endif %}</li>{% endfor %}</ol>
+      <p class="muted small">Szablon: {{ script.template_name }}{{ ' (wstępny)' if script.provisional }}</p>
+    </section>
+    <section class="panel">
+      <h3>Kontrola</h3>
+      <ul class="checks">{% for c in checks %}<li class="{{ 'ok' if c.ok else 'todo' }}">{{ '✓' if c.ok else '•' }} {{ c.label }}</li>{% endfor %}</ul>
+    </section>
+    {% if markers %}
+    <section class="panel">
+      <h3>Otwarte znaczniki</h3>
+      <ul class="markers">{% for m in markers %}<li><span class="marker m-{{ m.kind }}">{{ m.label }}</span> {{ m.text }} <span class="muted">· {{ m.section_title }}</span></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+    <section class="panel">
+      <h3>Lista ujęć</h3>
+      {% if shots %}
+      <ul class="shots">{% for sh in shots %}<li class="{{ 'done' if sh.done }}">{{ '☑' if sh.done else '☐' }} {{ sh.text }}{% if sh.from_argument %} <span class="muted">· {{ sh.source }}</span>{% endif %}</li>{% endfor %}</ul>
+      {% else %}<p class="muted">Brak ujęć.</p>{% endif %}
+    </section>
+    <section class="panel actions-panel">
+      <a class="btn" href="/videos/{{ video.id }}/script/sheet">Ściąga na nagranie</a>
+      <a class="btn ghost" href="/videos/{{ video.id }}/script.md">Pobierz Markdown</a>
+      <form method="post" action="/videos/{{ video.id }}/script/delete" onsubmit="return confirm('Usunąć cały scenariusz i zacząć od szablonu?')"><button class="btn danger">Zacznij od nowa</button></form>
+    </section>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+const form = document.getElementById('script-form');
+if (form) {
+  const grow = el => { el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; };
+  document.querySelectorAll('textarea.autogrow').forEach(t => { grow(t); t.addEventListener('input', () => grow(t)); });
+
+  // Insert a marker at the cursor of the last focused textarea.
+  let last = null;
+  form.addEventListener('focusin', e => { if (e.target.tagName === 'TEXTAREA') last = e.target; });
+  document.querySelectorAll('.marker-btn').forEach(b => b.addEventListener('mousedown', e => {
+    e.preventDefault();
+    if (!last) return;
+    const m = b.dataset.marker, s = last.selectionStart, end = last.selectionEnd;
+    last.value = last.value.slice(0, s) + m + last.value.slice(end);
+    last.selectionStart = last.selectionEnd = s + m.length;
+    last.dispatchEvent(new Event('input', {bubbles: true}));
+  }));
+
+  // Remember scroll position (nearest section) so saving returns to the same place.
+  form.addEventListener('submit', () => {
+    dirty = false;
+    const secs = [...document.querySelectorAll('.script-section')];
+    const cur = secs.filter(s => s.getBoundingClientRect().top < 120).pop();
+    if (cur) document.getElementById('anchor').value = '#' + cur.id;
+  });
+  let dirty = false;
+  const note = document.querySelector('.dirty-note');
+  form.addEventListener('input', () => { dirty = true; note.hidden = false; });
+  window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); form.querySelector('[value=save]').click(); }
+  });
+}
+</script>
+{% endblock %}

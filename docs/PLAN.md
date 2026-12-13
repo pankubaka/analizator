@@ -6,7 +6,7 @@ Uzgodniony z właścicielem 13.12.2026. Analizator retencji (SPEC.md) jest dodat
    Typy materiałów (recenzja gry / akcesorium / felieton) z własnymi polami, etapy
    pomysł → research → scenariusz → nagrywanie → montaż → zaplanowany → opublikowany,
    tablica, backlog, kalendarz publikacji. Lokalny serwer na Macu, telefon przez Tailscale.
-2. **Edytor scenariusza według schematu**
+2. **Edytor scenariusza według schematu** ✅ (v0.2.0, szablony akcesoriów i felietonów wstępne)
    Szablon per typ materiału. Recenzja gry: sekcje 00–09 ze skilla `game-review-planner`,
    argumenty jako karty (obserwacja, przykład, wniosek, materiał do montażu), znaczniki
    `[do uzupełnienia]` / `[do sprawdzenia]` / `[do nagrania]`, automatyczna lista ujęć,

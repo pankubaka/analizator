@@ -3,14 +3,16 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlmodel import Session
 
 from studio import tracker
 from studio.db import get_session
-from studio.models import TYPE_FIELDS, ContentType, Priority, Stage, Video, utcnow
+from studio.models import TYPE_FIELDS, ContentType, Priority, Stage, Tone, Video, utcnow
+from studio.scripts import service as scripts
+from studio.scripts.templates import template_for
 
 HERE = Path(__file__).parent
 templates = Jinja2Templates(directory=HERE / "templates")
@@ -18,6 +20,8 @@ templates.env.globals.update(
     ContentType=ContentType,
     Stage=Stage,
     Priority=Priority,
+    Tone=Tone,
+    cheat_sheet_lines=scripts.cheat_sheet_lines,
     TYPE_FIELDS=TYPE_FIELDS,
     today=date.today,
 )
@@ -167,7 +171,9 @@ async def create_video(request: Request, session: SessionDep):
 def video_detail(request: Request, session: SessionDep, video_id: int):
     video = _get_video(session, video_id)
     return templates.TemplateResponse(
-        request, "video_form.html", {"video": video, "is_new": False, "page": None}
+        request,
+        "video_form.html",
+        {"video": video, "is_new": False, "page": None, "tab": "card"},
     )
 
 
@@ -202,6 +208,101 @@ async def change_stage(request: Request, session: SessionDep, video_id: int):
 
 @app.post("/videos/{video_id}/delete")
 def delete_video(session: SessionDep, video_id: int):
-    session.delete(_get_video(session, video_id))
+    video = _get_video(session, video_id)
+    scripts.delete_script(session, video)
+    session.delete(video)
     session.commit()
     return RedirectResponse("/board", status_code=303)
+
+
+# --- scripts -----------------------------------------------------------------
+
+
+@app.get("/videos/{video_id}/script", response_class=HTMLResponse)
+def script_view(request: Request, session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    script = scripts.load_script(session, video)
+    context = {"video": video, "script": script, "page": None, "tab": "script"}
+    if script is None:
+        context["template"] = template_for(video.content_type)
+    else:
+        context |= {
+            "markers": scripts.open_markers(script),
+            "shots": scripts.shot_list(script),
+            "checks": scripts.checks(script),
+        }
+    return templates.TemplateResponse(request, "script.html", context)
+
+
+@app.post("/videos/{video_id}/script/create")
+def script_create(session: SessionDep, video_id: int):
+    scripts.create_script(session, _get_video(session, video_id))
+    return RedirectResponse(f"/videos/{video_id}/script", status_code=303)
+
+
+@app.post("/videos/{video_id}/script/delete")
+def script_delete(session: SessionDep, video_id: int):
+    scripts.delete_script(session, _get_video(session, video_id))
+    return RedirectResponse(f"/videos/{video_id}/script", status_code=303)
+
+
+@app.post("/videos/{video_id}/script")
+async def script_save(request: Request, session: SessionDep, video_id: int):
+    """Save the whole outline, then run the optional action of the button that was pressed."""
+    video = _get_video(session, video_id)
+    script = scripts.load_script(session, video)
+    if script is None:
+        raise HTTPException(404, "Ten film nie ma jeszcze scenariusza")
+    form = {k: str(v) for k, v in (await request.form()).items()}
+    scripts.save_form(session, script, form)
+
+    action, _, raw_id = form.get("action", "save").partition(":")
+    anchor = ""
+    try:
+        target = int(raw_id) if raw_id else None
+    except ValueError:
+        target = None
+    if action == "add_arg" and target is not None:
+        argument = scripts.add_argument(session, script, target)
+        anchor = f"#arg-{argument.id}"
+    elif action == "del_arg" and target is not None:
+        scripts.delete_argument(session, script, target)
+    elif action in ("up", "down") and target is not None:
+        scripts.move_argument(session, script, target, -1 if action == "up" else 1)
+        anchor = f"#arg-{target}"
+    elif form.get("anchor", "").startswith("#"):
+        anchor = form["anchor"]
+    saved = "?saved=1" if action == "save" else ""
+    return RedirectResponse(f"/videos/{video_id}/script{saved}{anchor}", status_code=303)
+
+
+@app.get("/videos/{video_id}/script/sheet", response_class=HTMLResponse)
+def script_sheet(request: Request, session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    script = scripts.load_script(session, video)
+    if script is None:
+        return RedirectResponse(f"/videos/{video_id}/script", status_code=303)
+    return templates.TemplateResponse(
+        request,
+        "sheet.html",
+        {
+            "video": video,
+            "script": script,
+            "shots": scripts.shot_list(script),
+            "page": None,
+            "tab": "sheet",
+        },
+    )
+
+
+@app.get("/videos/{video_id}/script.md")
+def script_markdown(session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    script = scripts.load_script(session, video)
+    if script is None:
+        raise HTTPException(404, "Ten film nie ma jeszcze scenariusza")
+    return PlainTextResponse(
+        scripts.to_markdown(script),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="scenariusz-{video_id}.md"'},
+    )

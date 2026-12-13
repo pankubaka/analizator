@@ -119,3 +119,45 @@ class Video(SQLModel, table=True):
         else:
             parts = [self.topic]
         return " · ".join(p for p in parts if p)
+
+
+class Tone(StrEnum):
+    PLUS = "plus"
+    MINUS = "minus"
+    NEUTRAL = "neutral"
+
+    @property
+    def label(self) -> str:
+        return {"plus": "Zaleta", "minus": "Problem", "neutral": "Obserwacja"}[self.value]
+
+
+class ScriptSection(SQLModel, table=True):
+    """One section of a video's script outline, created from a template."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    video_id: int = Field(foreign_key="video.id", index=True)
+    template_key: str  # which ScriptTemplate the section came from
+    key: str  # e.g. "01"; looks up title/hints in the template
+    position: int
+    body: str = ""
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class Argument(SQLModel, table=True):
+    """Argument card: observation -> example -> conclusion -> where it is shown on screen."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    section_id: int = Field(foreign_key="scriptsection.id", index=True)
+    position: int
+    tone: Tone = Field(default=Tone.NEUTRAL)
+    observation: str = ""
+    example: str = ""
+    conclusion: str = ""
+    footage: str = ""
+    footage_done: bool = False
+
+    @property
+    def is_complete(self) -> bool:
+        return all(
+            f.strip() for f in (self.observation, self.example, self.conclusion, self.footage)
+        )
