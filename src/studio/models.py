@@ -161,3 +161,69 @@ class Argument(SQLModel, table=True):
         return all(
             f.strip() for f in (self.observation, self.example, self.conclusion, self.footage)
         )
+
+
+class ResearchKind(StrEnum):
+    FACT = "fact"
+    NOTE = "note"
+    LINK = "link"
+    MEASUREMENT = "measurement"
+    QUOTE = "quote"
+
+    @property
+    def label(self) -> str:
+        return {
+            "fact": "Fakt",
+            "note": "Notatka",
+            "link": "Link",
+            "measurement": "Pomiar",
+            "quote": "Cytat",
+        }[self.value]
+
+
+class ResearchStatus(StrEnum):
+    TO_CHECK = "to_check"
+    VERIFIED = "verified"
+    OWN = "own"  # author's own observation or measurement, not an external fact
+
+    @property
+    def label(self) -> str:
+        return {
+            "to_check": "Do sprawdzenia",
+            "verified": "Zweryfikowane",
+            "own": "Własne",
+        }[self.value]
+
+
+class ResearchItem(SQLModel, table=True):
+    """A piece of research attached to a video, optionally pinned to one argument card."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    video_id: int = Field(foreign_key="video.id", index=True)
+    kind: ResearchKind = Field(default=ResearchKind.NOTE)
+    status: ResearchStatus = Field(default=ResearchStatus.TO_CHECK)
+    title: str
+    content: str = ""
+    source_url: str | None = None
+    source_name: str | None = None
+    checked_on: date | None = None  # when the source was checked (prices, versions change)
+    argument_id: int | None = Field(default=None, foreign_key="argument.id", index=True)
+    from_assistant: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ResearchRun(SQLModel, table=True):
+    """One call of the research assistant, kept for cost tracking and debugging."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    video_id: int = Field(foreign_key="video.id", index=True)
+    question: str
+    model: str
+    input_tokens: int = 0
+    output_tokens: int = 0
+    web_searches: int = 0
+    cost_usd: float = 0.0
+    items_added: int = 0
+    error: str | None = None
+    raw_response: str | None = None  # kept only when the answer could not be parsed
+    created_at: datetime = Field(default_factory=utcnow)

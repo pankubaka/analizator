@@ -24,6 +24,13 @@ Baza SQLite leży w `~/.vra/studio.db` (zmienisz przez `STUDIO_DATA_DIR` w `.env
 Aplikacja nie ma logowania, dlatego `--share` używaj tylko w zaufanej sieci (Tailscale albo domowe Wi-Fi).
 Mac musi być włączony i nie uśpiony.
 
+## Asystent researchu (Claude)
+
+Zakładka „Research” w karcie filmu może szukać faktów w sieci przez Claude API.
+Dostęp: `ant auth login` (logowanie w przeglądarce) albo `ANTHROPIC_API_KEY=` w pliku `.env`.
+Model ustawisz przez `STUDIO_MODEL` (domyślnie `claude-sonnet-5-5`). Koszt każdego zapytania
+widać przy wynikach; jedno zapytanie to zwykle kilka centów.
+
 ## Rozwój
 
 ```bash
