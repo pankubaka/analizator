@@ -1,0 +1,12 @@
+<label>Tytuł<input name="title" value="{{ item.title if item else '' }}" required></label>
+<label>Treść<textarea name="content" rows="3">{{ item.content if item else '' }}</textarea></label>
+<div class="ri-row">
+  <label>Rodzaj<select name="kind">{% for k in ResearchKind %}<option value="{{ k.value }}" {{ 'selected' if (item and item.kind == k) or (not item and k.value == 'note') }}>{{ k.label }}</option>{% endfor %}</select></label>
+  <label>Status<select name="status">{% for st in ResearchStatus %}<option value="{{ st.value }}" {{ 'selected' if (item and item.status == st) or (not item and st.value == 'to_check') }}>{{ st.label }}</option>{% endfor %}</select></label>
+</div>
+<label>Źródło (URL)<input name="source_url" type="url" value="{{ item.source_url or '' if item else '' }}" placeholder="https://"></label>
+<div class="ri-row">
+  <label>Nazwa źródła<input name="source_name" value="{{ item.source_name or '' if item else '' }}"></label>
+  <label>Sprawdzone<input name="checked_on" type="date" value="{{ item.checked_on or '' if item else '' }}"></label>
+</div>
+{% if arguments %}<label>Przypnij do argumentu{{ arg_select(item) }}</label>{% endif %}

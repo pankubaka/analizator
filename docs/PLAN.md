@@ -11,7 +11,7 @@ Uzgodniony z właścicielem 13.12.2026. Analizator retencji (SPEC.md) jest dodat
    argumenty jako karty (obserwacja, przykład, wniosek, materiał do montażu), znaczniki
    `[do uzupełnienia]` / `[do sprawdzenia]` / `[do nagrania]`, automatyczna lista ujęć,
    eksport ściągi na nagranie. Akcesoria: szablon z trzech materiałów właściciela. Felieton: wstępny, do ustalenia.
-3. **Research podpięty pod film**
+3. **Research podpięty pod film** ✅ (v0.3.0)
    Notatki, linki, pomiary, fakty (cena z datą, wersja gry, łatki) ze źródłem i statusem
    weryfikacji. Asystent Claude z wyszukiwaniem w sieci. Wpis z researchu można przypiąć do argumentu.
 4. **Asystent scenariusza**

@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from sqlmodel import Session, col, delete, select
 
 from studio.models import Argument, ContentType, ScriptSection, Tone, Video, utcnow
+from studio.research import service as research
 from studio.scripts.templates import (
     SHOTLIST_DEFAULTS,
     TEMPLATES,
@@ -98,6 +99,10 @@ def create_script(session: Session, video: Video) -> None:
 
 def delete_script(session: Session, video: Video) -> None:
     section_ids = select(ScriptSection.id).where(ScriptSection.video_id == video.id)
+    argument_ids = session.exec(
+        select(Argument.id).where(col(Argument.section_id).in_(section_ids))
+    ).all()
+    research.unpin_arguments(session, list(argument_ids))
     session.exec(delete(Argument).where(col(Argument.section_id).in_(section_ids)))
     session.exec(delete(ScriptSection).where(ScriptSection.video_id == video.id))
     session.commit()
@@ -170,6 +175,7 @@ def delete_argument(session: Session, script: ScriptView, argument_id: int) -> N
     for section in script.sections:
         for argument in section.arguments:
             if argument.id == argument_id:
+                research.unpin_arguments(session, [argument_id])
                 section.arguments.remove(argument)
                 session.delete(argument)
                 session.commit()

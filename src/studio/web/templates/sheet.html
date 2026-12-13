@@ -15,6 +15,7 @@
       <li class="tone-{{ a.tone.value }}">
         <strong>{{ a.observation or '…' }}</strong>{% if a.conclusion %} → {{ a.conclusion }}{% endif %}
         {% if a.example %}<div class="ex">np. {{ a.example }}</div>{% endif %}
+        {% for r in research_by_arg.get(a.id, []) %}<div class="ex">📎 {{ r.title }}{% if r.content %}: {{ r.content }}{% endif %}{% if r.status.value == 'to_check' %} [do sprawdzenia]{% endif %}</div>{% endfor %}
         {% if a.footage %}<div class="shot">🎬 {{ a.footage }}</div>{% endif %}
       </li>
       {% endfor %}

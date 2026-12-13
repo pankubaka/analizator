@@ -56,6 +56,11 @@
           <label>Wniosek<textarea name="arg-{{ a.id }}-conclusion" class="autogrow" rows="1" placeholder="Jak to wpływa na gracza i tezę?">{{ a.conclusion }}</textarea></label>
           <label>Gdzie to widać / materiał do montażu<textarea name="arg-{{ a.id }}-footage" class="autogrow" rows="1" placeholder="Klip, timecode albo [do nagrania] opis ujęcia">{{ a.footage }}</textarea></label>
           <label class="check"><input type="checkbox" name="arg-{{ a.id }}-footage_done" {{ 'checked' if a.footage_done }}> Ujęcie gotowe</label>
+          {% if research_by_arg.get(a.id) %}
+          <ul class="pinned">
+            {% for r in research_by_arg[a.id] %}<li><a href="/videos/{{ video.id }}/research#item-{{ r.id }}">📎 {{ r.title }}</a> <span class="badge ri-status-{{ r.status.value }}">{{ r.status.label }}</span></li>{% endfor %}
+          </ul>
+          {% endif %}
         </article>
         {% endfor %}
         <button class="btn" name="action" value="add_arg:{{ s.row.id }}">+ Dodaj argument</button>

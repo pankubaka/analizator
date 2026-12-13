@@ -217,3 +217,39 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .marker-bar .muted { display: none; }
   .save-hint { display: none; }
 }
+
+/* Research */
+.research-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; max-width: 1200px; align-items: start; }
+.research-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.research-side { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 80px; }
+.assistant textarea { width: 100%; }
+.suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.suggestion { cursor: pointer; font-size: 13px; }
+.flash.error { color: var(--accent); }
+.research-head { font: 700 20px var(--display); margin: 6px 0 0; display: flex; gap: 8px; align-items: center; }
+.research-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.research-item { background: var(--panel); border: 2px solid var(--line); border-left-width: 7px; border-radius: 12px; padding: 10px 12px; box-shadow: 3px 3px 0 var(--shadow); scroll-margin-top: 90px; }
+.research-item.status-to_check { border-left-color: var(--opinion); }
+.research-item.status-verified { border-left-color: var(--accessory); }
+.research-item.status-own { border-left-color: var(--muted); }
+.ri-head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ri-title { font: 600 16px var(--display); }
+.ri-content { margin: 6px 0 4px; }
+.ri-meta a { color: var(--text); }
+.ri-status-to_check { background: #fff1cc; color: #7a4d00; }
+.ri-status-verified { background: #d6f3ef; color: #0d5e55; }
+.ri-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.ri-actions select { font-size: 13px; padding: 4px 8px; max-width: 320px; }
+.ri-edit { width: 100%; }
+.ri-edit summary { cursor: pointer; color: var(--muted); font: 500 14px var(--display); }
+.ri-form { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ri-form label { display: flex; flex-direction: column; gap: 2px; font: 500 13px var(--display); color: var(--muted); }
+.ri-form label > * { color: var(--text); }
+.ri-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.runs { list-style: none; padding-left: 0 !important; display: flex; flex-direction: column; gap: 4px; }
+.pinned { grid-column: 1 / -1; list-style: none; padding: 0; margin: 0; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.pinned a { text-decoration: none; }
+@media (max-width: 900px) {
+  .research-layout { grid-template-columns: 1fr; }
+  .research-side { position: static; }
+}

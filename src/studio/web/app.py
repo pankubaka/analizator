@@ -9,8 +9,22 @@ from fastapi.templating import Jinja2Templates
 from sqlmodel import Session
 
 from studio import tracker
+from studio.config import settings
 from studio.db import get_session
-from studio.models import TYPE_FIELDS, ContentType, Priority, Stage, Tone, Video, utcnow
+from studio.models import (
+    TYPE_FIELDS,
+    ContentType,
+    Priority,
+    ResearchItem,
+    ResearchKind,
+    ResearchStatus,
+    Stage,
+    Tone,
+    Video,
+    utcnow,
+)
+from studio.research import service as research
+from studio.research.assistant import SUGGESTIONS
 from studio.scripts import service as scripts
 from studio.scripts.templates import template_for
 
@@ -21,6 +35,8 @@ templates.env.globals.update(
     Stage=Stage,
     Priority=Priority,
     Tone=Tone,
+    ResearchKind=ResearchKind,
+    ResearchStatus=ResearchStatus,
     cheat_sheet_lines=scripts.cheat_sheet_lines,
     TYPE_FIELDS=TYPE_FIELDS,
     today=date.today,
@@ -210,6 +226,7 @@ async def change_stage(request: Request, session: SessionDep, video_id: int):
 def delete_video(session: SessionDep, video_id: int):
     video = _get_video(session, video_id)
     scripts.delete_script(session, video)
+    research.delete_for_video(session, video)
     session.delete(video)
     session.commit()
     return RedirectResponse("/board", status_code=303)
@@ -230,6 +247,7 @@ def script_view(request: Request, session: SessionDep, video_id: int):
             "markers": scripts.open_markers(script),
             "shots": scripts.shot_list(script),
             "checks": scripts.checks(script),
+            "research_by_arg": research.items_by_argument(session, video),
         }
     return templates.TemplateResponse(request, "script.html", context)
 
@@ -289,6 +307,7 @@ def script_sheet(request: Request, session: SessionDep, video_id: int):
             "video": video,
             "script": script,
             "shots": scripts.shot_list(script),
+            "research_by_arg": research.items_by_argument(session, video),
             "page": None,
             "tab": "sheet",
         },
@@ -306,3 +325,83 @@ def script_markdown(session: SessionDep, video_id: int):
         media_type="text/markdown; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="scenariusz-{video_id}.md"'},
     )
+
+
+# --- research ----------------------------------------------------------------
+
+
+def _get_item(session: Session, video: Video, item_id: int) -> ResearchItem:
+    item = session.get(ResearchItem, item_id)
+    if item is None or item.video_id != video.id:
+        raise HTTPException(404, "Nie ma takiego wpisu")
+    return item
+
+
+@app.get("/videos/{video_id}/research", response_class=HTMLResponse)
+def research_view(request: Request, session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    items = research.items_for_video(session, video)
+    runs = research.last_runs(session, video)
+    run_id = request.query_params.get("run")
+    current_run = next((r for r in runs if str(r.id) == run_id), None)
+    return templates.TemplateResponse(
+        request,
+        "research.html",
+        {
+            "video": video,
+            "items": items,
+            "open_count": sum(1 for i in items if i.status == ResearchStatus.TO_CHECK),
+            "arguments": research.argument_choices(session, video),
+            "suggestions": SUGGESTIONS[video.content_type],
+            "runs": runs,
+            "current_run": current_run,
+            "model": settings.model,
+            "max_searches": settings.research_max_searches,
+            "page": None,
+            "tab": "research",
+        },
+    )
+
+
+@app.post("/videos/{video_id}/research")
+async def research_add(request: Request, session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    form = {k: str(v) for k, v in (await request.form()).items()}
+    if not form.get("title", "").strip():
+        raise HTTPException(422, "Tytuł wpisu jest wymagany")
+    item = research.apply_form(ResearchItem(video_id=video.id, title=""), form)
+    session.add(item)
+    session.commit()
+    return RedirectResponse(f"/videos/{video_id}/research#item-{item.id}", status_code=303)
+
+
+@app.post("/videos/{video_id}/research/ask")
+async def research_ask(request: Request, session: SessionDep, video_id: int):
+    video = _get_video(session, video_id)
+    form = await request.form()
+    question = str(form.get("question", "")).strip()
+    if not question:
+        raise HTTPException(422, "Wpisz, czego szukasz")
+    run, _ = research.ask_assistant(session, video, question, settings)
+    return RedirectResponse(f"/videos/{video_id}/research?run={run.id}", status_code=303)
+
+
+@app.post("/videos/{video_id}/research/{item_id}")
+async def research_update(request: Request, session: SessionDep, video_id: int, item_id: int):
+    video = _get_video(session, video_id)
+    item = _get_item(session, video, item_id)
+    form = {k: str(v) for k, v in (await request.form()).items()}
+    if "pin_only" not in form:
+        research.apply_form(item, form)
+    raw_arg = form.get("argument_id", "")
+    research.set_pin(session, item, int(raw_arg) if raw_arg.isdigit() else None, video)
+    back = form.get("next") or f"/videos/{video_id}/research#item-{item.id}"
+    return RedirectResponse(back, status_code=303)
+
+
+@app.post("/videos/{video_id}/research/{item_id}/delete")
+def research_delete(session: SessionDep, video_id: int, item_id: int):
+    video = _get_video(session, video_id)
+    session.delete(_get_item(session, video, item_id))
+    session.commit()
+    return RedirectResponse(f"/videos/{video_id}/research", status_code=303)

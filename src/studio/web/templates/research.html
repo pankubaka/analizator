@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Research · {{ video.title }} · Studio{% endblock %}
+{% macro arg_select(item, name="argument_id") %}
+<select name="{{ name }}" aria-label="Przypnij do argumentu">
+  <option value="">— nie przypięte —</option>
+  {% for aid, label in arguments %}<option value="{{ aid }}" {{ 'selected' if item and item.argument_id == aid }}>{{ label }}</option>{% endfor %}
+</select>
+{% endmacro %}
+{% block content %}
+{% include "_video_tabs.html" %}
+<div class="research-layout">
+  <div class="research-main">
+    <section class="panel assistant">
+      <h3>Asystent researchu</h3>
+      <p class="muted small">Claude przeszuka sieć i zapisze fakty ze źródłami jako „do sprawdzenia”. Model: {{ model }}, do {{ max_searches }} wyszukiwań na zapytanie.</p>
+      <form method="post" action="/videos/{{ video.id }}/research/ask" id="ask-form">
+        <textarea name="question" rows="2" required placeholder="Czego szukasz? np. aktualna cena w polskim eShopie">{{ request.query_params.get('q', '') }}</textarea>
+        <div class="suggestions">
+          {% for s in suggestions %}<button type="button" class="chip suggestion">{{ s }}</button>{% endfor %}
+        </div>
+        <button class="btn primary" id="ask-btn">Szukaj</button>
+        <span class="muted small" id="ask-wait" hidden>Szukam… to może potrwać do minuty.</span>
+      </form>
+      {% if current_run %}
+        {% if current_run.error %}
+        <p class="flash error">{{ current_run.error }}</p>
+        {% else %}
+        <p class="flash">Dodano wpisy: {{ current_run.items_added }}. Koszt około ${{ '%.3f'|format(current_run.cost_usd) }} ({{ current_run.web_searches }} wyszukiwań).</p>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <h2 class="research-head">Wpisy <span class="count">{{ items|length }}</span>
+      {% if open_count %}<span class="badge marker m-sprawdzenia">do sprawdzenia: {{ open_count }}</span>{% endif %}
+    </h2>
+    <ul class="research-list">
+      {% for item in items %}
+      <li class="research-item status-{{ item.status.value }}" id="item-{{ item.id }}">
+        <div class="ri-head">
+          <span class="badge">{{ item.kind.label }}</span>
+          <span class="badge ri-status-{{ item.status.value }}">{{ item.status.label }}</span>
+          {% if item.from_assistant %}<span class="badge">asystent</span>{% endif %}
+          <strong class="ri-title">{{ item.title }}</strong>
+        </div>
+        {% if item.content %}<p class="ri-content">{{ item.content }}</p>{% endif %}
+        <div class="ri-meta muted small">
+          {% if item.source_url %}<a href="{{ item.source_url }}" target="_blank" rel="noopener">{{ item.source_name or item.source_url }}</a>{% endif %}
+          {% if item.checked_on %} · sprawdzone {{ item.checked_on.strftime('%d.%m.%Y') }}{% endif %}
+        </div>
+        <div class="ri-actions">
+          {% if item.status.value == 'to_check' %}
+          <form method="post" action="/videos/{{ video.id }}/research/{{ item.id }}">
+            <input type="hidden" name="status" value="verified"><input type="hidden" name="checked_on" value="">
+            <input type="hidden" name="argument_id" value="{{ item.argument_id or '' }}">
+            <button class="btn">✓ Zweryfikowane</button>
+          </form>
+          {% endif %}
+          <form method="post" action="/videos/{{ video.id }}/research/{{ item.id }}" class="pin-form">
+            <input type="hidden" name="pin_only" value="1">
+            {% if arguments %}{{ arg_select(item) }}{% else %}<span class="muted small">Dodaj karty argumentów w scenariuszu, żeby przypinać wpisy.</span>{% endif %}
+          </form>
+          <details class="ri-edit">
+            <summary>Edytuj</summary>
+            <form method="post" action="/videos/{{ video.id }}/research/{{ item.id }}" class="ri-form">
+              {% include "_research_fields.html" %}
+              <div class="actions"><button class="btn primary">Zapisz</button></div>
+            </form>
+            <form method="post" action="/videos/{{ video.id }}/research/{{ item.id }}/delete" onsubmit="return confirm('Usunąć wpis?')"><button class="btn danger">Usuń wpis</button></form>
+          </details>
+        </div>
+      </li>
+      {% else %}
+      <li class="empty">Brak wpisów. Zapytaj asystenta albo dodaj własną notatkę, link czy pomiar.</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <aside class="research-side">
+    <section class="panel">
+      <h3>Dodaj wpis</h3>
+      <form method="post" action="/videos/{{ video.id }}/research" class="ri-form">
+        {% set item = none %}
+        {% include "_research_fields.html" %}
+        <button class="btn primary">Dodaj</button>
+      </form>
+    </section>
+    {% if runs %}
+    <section class="panel">
+      <h3>Ostatnie zapytania</h3>
+      <ul class="runs">{% for r in runs %}<li><span>{{ r.question }}</span> <span class="muted small">· wpisy: {{ r.items_added }} · ${{ '%.3f'|format(r.cost_usd) }}{% if r.error %} · błąd{% endif %}</span></li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll('.suggestion').forEach(b => b.addEventListener('click', () => {
+  const t = document.querySelector('#ask-form textarea'); t.value = b.textContent; t.focus();
+}));
+document.getElementById('ask-form').addEventListener('submit', () => {
+  document.getElementById('ask-btn').disabled = true; document.getElementById('ask-wait').hidden = false;
+});
+document.querySelectorAll('.pin-form select').forEach(s => s.addEventListener('change', () => s.form.submit()));
+</script>
+{% endblock %}
