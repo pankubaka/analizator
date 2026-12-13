@@ -37,7 +37,9 @@ def write_json(path: Path, data: BaseModel | dict) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def cached[M: BaseModel](path: Path, model: type[M], compute: Callable[[], M], force: bool, log: Log) -> M:
+def cached[M: BaseModel](
+    path: Path, model: type[M], compute: Callable[[], M], force: bool, log: Log
+) -> M:
     if path.exists() and not force:
         log(f"  ↺ {path.name} (cache)")
         return model.model_validate_json(path.read_text(encoding="utf-8"))
@@ -143,7 +145,11 @@ def run_offline(
                         profile.max_frames_per_window,
                     )
                     windows[event.id] = extract_frames_at(
-                        video, frames_dir, frames_dir / "windows" / event.id, ts, profile.frame_long_side_px
+                        video,
+                        frames_dir,
+                        frames_dir / "windows" / event.id,
+                        ts,
+                        profile.frame_long_side_px,
                     )
                 return FrameIndex(
                     step_s=profile.index_frame_step_s,
@@ -157,7 +163,13 @@ def run_offline(
         if "scenes" not in skip:
             from vra.media.scenes import Scenes, detect_scenes
 
-            cached(out / "scenes.json", Scenes, lambda: detect_scenes(video, media.duration), force, log)
+            cached(
+                out / "scenes.json",
+                Scenes,
+                lambda: detect_scenes(video, media.duration),
+                force,
+                log,
+            )
 
         if "audio" not in skip and media.has_audio:
             from vra.media.audio import AudioAnalysis, analyze_audio
@@ -171,7 +183,10 @@ def run_offline(
                 out / "transcript.json",
                 Transcript,
                 lambda: transcribe(
-                    video, settings.whisper_model, settings.whisper_device, settings.whisper_language
+                    video,
+                    settings.whisper_model,
+                    settings.whisper_device,
+                    settings.whisper_language,
                 ),
                 force,
                 log,

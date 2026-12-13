@@ -94,4 +94,6 @@ def run_ocr(
         lines = parse_rapidocr(engine(str(root / frame.file)))
         if lines:
             found.append(FrameText(t=frame.t, file=frame.file, lines=lines))
-    return OcrResult(engine="rapidocr-onnxruntime", frames=found, spans=build_spans(found, step * stride))
+    return OcrResult(
+        engine="rapidocr-onnxruntime", frames=found, spans=build_spans(found, step * stride)
+    )

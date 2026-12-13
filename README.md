@@ -1,22 +1,49 @@
-# Video Retention Analyzer (VRA)
+# Studio — zaplecze kanału YouTube
 
-Lokalne narzędzie CLI, które łączy krzywą retencji wideo z tym, co dzieje się w filmie, wskazuje spadki retencji i (od Etapu 2) proponuje poprawki. Pełna specyfikacja: [SPEC.md](SPEC.md), zasady pracy: [CLAUDE.md](CLAUDE.md), postęp: [CHANGELOG.md](CHANGELOG.md).
+Lokalna aplikacja webowa do pracy nad kanałem: tablica etapów produkcji, backlog pomysłów i kalendarz publikacji.
+Rozróżnia typy materiałów: **recenzja gry**, **akcesorium / sprzęt**, **felieton**.
+Kolejne kroki (research, scenariusze, asystent AI, analizator retencji) opisuje [docs/PLAN.md](docs/PLAN.md).
 
-## Wymagania
-
-- [uv](https://docs.astral.sh/uv/) (Python 3.12 zainstaluje się sam)
-- ffmpeg i ffprobe w `PATH` (`brew install ffmpeg`)
-
-## Start
+## Uruchomienie na Macu
 
 ```bash
+brew install uv          # jednorazowo
 uv sync
-cp .env.example .env
-uv run vra --help
-uv run pytest
+uv run studio serve      # http://127.0.0.1:8765
 ```
 
-## Analiza offline (Etap 1)
+Baza SQLite leży w `~/.vra/studio.db` (zmienisz przez `STUDIO_DATA_DIR` w `.env`). Kopia zapasowa = skopiowanie tego pliku.
+
+## Dostęp z telefonu (Tailscale)
+
+1. Zainstaluj Tailscale na Macu i na telefonie, zaloguj się tym samym kontem.
+2. Na Macu uruchom `uv run studio serve --share` (nasłuch na wszystkich interfejsach).
+3. Na telefonie otwórz `http://<nazwa-maca>:8765`, gdzie nazwa to nazwa Maca w aplikacji Tailscale
+   (albo jego adres `100.x.y.z`). W Safari: „Udostępnij → Do ekranu początkowego”, żeby mieć ikonę jak aplikacja.
+
+Aplikacja nie ma logowania, dlatego `--share` używaj tylko w zaufanej sieci (Tailscale albo domowe Wi-Fi).
+Mac musi być włączony i nie uśpiony.
+
+## Rozwój
+
+```bash
+uv run pytest
+uv run ruff check . && uv run ruff format .
+uv run studio serve --reload
+```
+
+## Analizator retencji (`vra`, SPEC.md)
+
+Osobne CLI w tym samym repo. Ciężkie zależności (faster-whisper, OpenCV, ONNX) są opcjonalne, więc najpierw:
+
+```bash
+uv sync --extra analyzer
+uv run vra --help
+```
+
+Wymaga ffmpeg i ffprobe w `PATH` (`brew install ffmpeg`).
+
+### Analiza offline (Etap 1)
 
 Krzywa z pliku JSON/CSV + lokalny plik wideo, bez żadnego API:
 
@@ -45,6 +72,6 @@ elapsedVideoTimeRatio,audienceWatchRatio
 ### Przykładowy materiał
 
 ```bash
-uv run python tests/sample.py data/sample-src --seconds 60
+uv run python tests/vra/vra_sample.py data/sample-src --seconds 60
 uv run vra analyze --file data/sample-src/sample.mp4 --curve-file data/sample-src/sample_curve.csv
 ```

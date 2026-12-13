@@ -166,13 +166,17 @@ def detect_events(curve: RetentionCurve, fmt: Format, profile: FormatProfile) ->
     # Drops: loss rate well above the median, with enough loss beyond normal decay.
     drop_mask = content & (loss_rate > profile.drop_k * base_rate)
     drops = [
-        e for a, b in _merge(_runs(drop_mask), gap) if (e := make("drop", a, b)).excess_loss_pp >= min_drop
+        e
+        for a, b in _merge(_runs(drop_mask), gap)
+        if (e := make("drop", a, b)).excess_loss_pp >= min_drop
     ]
 
     # Spikes: retention going up (rewatches / seeking to this moment).
     spike_mask = (d > MIN_RATE) & (t > 0)
     spikes = [
-        e for a, b in _merge(_runs(spike_mask), gap) if -(e := make("spike", a, b)).loss_pp >= min_spike
+        e
+        for a, b in _merge(_runs(spike_mask), gap)
+        if -(e := make("spike", a, b)).loss_pp >= min_spike
     ]
 
     # Plateaus: long, very flat stretches = what works.

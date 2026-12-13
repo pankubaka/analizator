@@ -63,3 +63,15 @@ def test_validation():
         RetentionCurve(t=[0, 1], retention=[1.0], duration=1)
     with pytest.raises(ValueError):
         RetentionCurve(t=[1, 0], retention=[1.0, 0.5], duration=1)
+
+
+def test_csv_youtube_studio_export_pl(tmp_path):
+    p = tmp_path / "Wszystkie.csv"
+    p.write_text(
+        "﻿Pozycja filmu (%),Bezwzględny wskaźnik utrzymania uwagi odbiorców (%)\n"
+        "0,92.35\n1,76.35\n50,40\n99,20.5\n",
+        encoding="utf-8",
+    )
+    c = load_curve_file(p, duration=200)
+    assert c.t == pytest.approx([0, 2, 100, 198])
+    assert c.retention == pytest.approx([0.9235, 0.7635, 0.40, 0.205])

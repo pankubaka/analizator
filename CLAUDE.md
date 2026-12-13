@@ -2,7 +2,9 @@
 
 Lokalne narzędzie CLI, które łączy krzywą retencji wideo (YouTube / Facebook / Instagram) z tym, co faktycznie dzieje się w filmie (klatki, mowa, tekst na ekranie, montaż, audio), wskazuje miejsca spadków retencji, stawia hipotezy „dlaczego” i proponuje konkretne poprawki. Wynik: raport HTML + zapis w lokalnej bazie do analizy wzorców między materiałami.
 
-Pełna specyfikacja i etapy: **SPEC.md**. Przed rozpoczęciem pracy nad nowym etapem przeczytaj odpowiednią sekcję SPEC.md.
+> **Aktualny priorytet: aplikacja Studio** (`src/studio/`) — tracker filmów, backlog, research i scenariusze, uruchamiana jako lokalny serwer webowy na Macu (telefon przez Tailscale). Plan: **docs/PLAN.md**. Komendy: `uv run studio serve [--share]`. Analizator retencji opisany niżej to późniejszy dodatek do Studio, korzystający z tej samej bazy filmów.
+
+Pełna specyfikacja analizatora i etapy: **SPEC.md**. Przed rozpoczęciem pracy nad nowym etapem przeczytaj odpowiednią sekcję SPEC.md.
 
 ## Kontekst użytkownika
 
@@ -29,7 +31,7 @@ Pełna specyfikacja i etapy: **SPEC.md**. Przed rozpoczęciem pracy nad nowym et
 ## Komendy
 
 ```bash
-uv sync                                  # instalacja zależności
+uv sync --extra analyzer                 # instalacja zależności (z analizatorem)
 uv run vra auth youtube                  # jednorazowy OAuth (zapisuje token do ~/.vra/)
 uv run vra analyze --youtube <VIDEO_ID> --file path/to/master.mp4
 uv run vra analyze --file reel.mp4 --curve-image ig_retention.png --platform instagram

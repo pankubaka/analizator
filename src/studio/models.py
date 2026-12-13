@@ -1,0 +1,121 @@
+"""Domain model: a video goes through stages; its content type decides which fields matter."""
+
+from datetime import UTC, date, datetime
+from enum import StrEnum
+
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class ContentType(StrEnum):
+    GAME_REVIEW = "game_review"
+    ACCESSORY = "accessory"
+    OPINION = "opinion"
+
+    @property
+    def label(self) -> str:
+        return CONTENT_TYPE_LABELS[self]
+
+
+CONTENT_TYPE_LABELS = {
+    ContentType.GAME_REVIEW: "Recenzja gry",
+    ContentType.ACCESSORY: "Akcesorium / sprzęt",
+    ContentType.OPINION: "Felieton",
+}
+
+
+class Stage(StrEnum):
+    IDEA = "idea"
+    RESEARCH = "research"
+    SCRIPT = "script"
+    RECORDING = "recording"
+    EDITING = "editing"
+    SCHEDULED = "scheduled"
+    PUBLISHED = "published"
+
+    @property
+    def label(self) -> str:
+        return STAGE_LABELS[self]
+
+
+STAGE_LABELS = {
+    Stage.IDEA: "Pomysł",
+    Stage.RESEARCH: "Research",
+    Stage.SCRIPT: "Scenariusz",
+    Stage.RECORDING: "Nagrywanie",
+    Stage.EDITING: "Montaż",
+    Stage.SCHEDULED: "Zaplanowany",
+    Stage.PUBLISHED: "Opublikowany",
+}
+
+
+class Priority(StrEnum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+    @property
+    def label(self) -> str:
+        return {"low": "Niski", "medium": "Średni", "high": "Wysoki"}[self.value]
+
+    @property
+    def rank(self) -> int:
+        return {"high": 0, "medium": 1, "low": 2}[self.value]
+
+
+# Type-specific fields shown in forms, per content type.
+TYPE_FIELDS: dict[ContentType, list[tuple[str, str]]] = {
+    ContentType.GAME_REVIEW: [
+        ("game_title", "Gra"),
+        ("platform", "Platforma"),
+        ("release_date", "Data premiery"),
+    ],
+    ContentType.ACCESSORY: [
+        ("manufacturer", "Producent"),
+        ("product_model", "Model"),
+        ("platform", "Platforma / kompatybilność"),
+    ],
+    ContentType.OPINION: [
+        ("topic", "Temat"),
+    ],
+}
+
+
+class Video(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    title: str
+    content_type: ContentType = Field(default=ContentType.GAME_REVIEW, index=True)
+    stage: Stage = Field(default=Stage.IDEA, index=True)
+    priority: Priority = Field(default=Priority.MEDIUM)
+    planned_publish_date: date | None = Field(default=None, index=True)
+    published_date: date | None = None
+    youtube_video_id: str | None = None
+    notes: str = ""
+
+    # Game review
+    game_title: str | None = None
+    release_date: date | None = None
+    # Game review / accessory
+    platform: str | None = None
+    # Accessory
+    manufacturer: str | None = None
+    product_model: str | None = None
+    # Opinion piece
+    topic: str | None = None
+
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+    @property
+    def subject(self) -> str:
+        """Short line describing what the video is about, based on its type."""
+        if self.content_type == ContentType.GAME_REVIEW:
+            parts = [self.game_title, self.platform]
+        elif self.content_type == ContentType.ACCESSORY:
+            parts = [self.manufacturer, self.product_model]
+        else:
+            parts = [self.topic]
+        return " · ".join(p for p in parts if p)

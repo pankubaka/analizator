@@ -14,11 +14,15 @@ class FFmpegError(RuntimeError):
 def require(binary: str) -> str:
     path = shutil.which(binary)
     if path is None:
-        raise FFmpegError(f"`{binary}` not found on PATH. Install ffmpeg (e.g. `brew install ffmpeg`).")
+        raise FFmpegError(
+            f"`{binary}` not found on PATH. Install ffmpeg (e.g. `brew install ffmpeg`)."
+        )
     return path
 
 
-def run(binary: str, args: Sequence[str], *, capture_bytes: bool = False) -> subprocess.CompletedProcess:
+def run(
+    binary: str, args: Sequence[str], *, capture_bytes: bool = False
+) -> subprocess.CompletedProcess:
     cmd = [require(binary), *args]
     proc = subprocess.run(cmd, capture_output=True, text=not capture_bytes, check=False)
     if proc.returncode != 0:
@@ -29,7 +33,9 @@ def run(binary: str, args: Sequence[str], *, capture_bytes: bool = False) -> sub
 
 def ffmpeg(args: Sequence[str], *, capture_bytes: bool = False) -> subprocess.CompletedProcess:
     return run(
-        "ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", *args], capture_bytes=capture_bytes
+        "ffmpeg",
+        ["-hide_banner", "-loglevel", "error", "-nostdin", *args],
+        capture_bytes=capture_bytes,
     )
 
 

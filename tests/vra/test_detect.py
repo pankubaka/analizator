@@ -4,7 +4,7 @@ import pytest
 from vra.config import PROFILES, Format
 from vra.curve.detect import detect_events, smooth
 
-from conftest import base_decay, make_curve, sigmoid_step
+from vra_helpers import base_decay, make_curve, sigmoid_step
 
 VIDEO = PROFILES[Format.video]
 REEL = PROFILES[Format.reel]

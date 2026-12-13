@@ -1,29 +1,28 @@
-import shutil
-
-import numpy as np
 import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session
 
-from vra.curve.model import RetentionCurve
-
-requires_ffmpeg = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None, reason="ffmpeg not installed"
-)
-
-
-def make_curve(t: np.ndarray, r: np.ndarray, rel: np.ndarray | None = None) -> RetentionCurve:
-    return RetentionCurve(
-        t=t.tolist(),
-        retention=r.tolist(),
-        duration=float(t[-1]),
-        relative_performance=rel.tolist() if rel is not None else None,
-    )
+from studio.db import get_session, make_engine
+from studio.web.app import app
 
 
-def base_decay(t: np.ndarray, start: float = 0.9, total_loss: float = 0.3) -> np.ndarray:
-    """Typical curve: fast early loss, then slow linear decay."""
-    dur = t[-1]
-    return start - total_loss * (t / dur) + 0.1 * np.exp(-t / (dur * 0.015))
+@pytest.fixture
+def engine(tmp_path):
+    return make_engine(f"sqlite:///{tmp_path / 'test.db'}")
 
 
-def sigmoid_step(t: np.ndarray, at: float, size: float, width: float) -> np.ndarray:
-    return size / (1 + np.exp(np.clip(-(t - at) / width, -50, 50)))
+@pytest.fixture
+def session(engine):
+    with Session(engine) as s:
+        yield s
+
+
+@pytest.fixture
+def client(engine):
+    def override():
+        with Session(engine) as s:
+            yield s
+
+    app.dependency_overrides[get_session] = override
+    yield TestClient(app)
+    app.dependency_overrides.clear()

@@ -75,7 +75,9 @@ def test_transcript_from_whisper_objects():
         SimpleNamespace(start=0.0, end=2.0, text=" Cześć wszystkim", words=words),
         SimpleNamespace(start=5.0, end=6.0, text=" dzisiaj", words=[w(5.0, 6.0, " dzisiaj")]),
     ]
-    tr = build_transcript(segs, SimpleNamespace(language="pl", language_probability=0.98), "small", "cpu")
+    tr = build_transcript(
+        segs, SimpleNamespace(language="pl", language_probability=0.98), "small", "cpu"
+    )
     assert tr.language == "pl"
     assert tr.segments[0].text == "Cześć wszystkim"
     assert tr.text_between(0.5, 1.0) == "Cześć wszystkim"

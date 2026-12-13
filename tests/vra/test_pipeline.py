@@ -9,8 +9,8 @@ from vra.media import transcribe as transcribe_mod
 from vra.media.transcribe import Segment, Transcript, Word
 from vra.pipeline import run_offline
 
-from conftest import requires_ffmpeg
-from sample import make_curve, make_video
+from vra_helpers import requires_ffmpeg
+from vra_sample import make_curve, make_video
 
 pytestmark = [pytest.mark.media, requires_ffmpeg]
 
@@ -39,7 +39,9 @@ def fake_whisper(monkeypatch):
             device="cpu",
             language="pl",
             segments=[
-                Segment(start=0.0, end=1.0, text="Cześć", words=[Word(start=0.0, end=1.0, word="Cześć")])
+                Segment(
+                    start=0.0, end=1.0, text="Cześć", words=[Word(start=0.0, end=1.0, word="Cześć")]
+                )
             ],
         )
 
@@ -52,7 +54,12 @@ def test_offline_pipeline_writes_all_artefacts_and_uses_cache(sample, tmp_path, 
     settings = Settings(VRA_DATA_DIR=tmp_path / "data")
     logs: list[str] = []
     res = run_offline(
-        settings, video=video, curve_file=curve, platform=Platform.youtube, fmt=Format.reel, log=logs.append
+        settings,
+        video=video,
+        curve_file=curve,
+        platform=Platform.youtube,
+        fmt=Format.reel,
+        log=logs.append,
     )
     out = res.dir
     for name in (
@@ -81,7 +88,9 @@ def test_offline_pipeline_writes_all_artefacts_and_uses_cache(sample, tmp_path, 
     assert scenes["cuts"] == pytest.approx(cuts, abs=0.1)
 
     audio = json.loads((out / "audio.json").read_text())
-    assert any(s["start"] <= 6.5 and s["end"] >= 8.5 for s in audio["silences"])  # silent 3rd segment
+    assert any(
+        s["start"] <= 6.5 and s["end"] >= 8.5 for s in audio["silences"]
+    )  # silent 3rd segment
 
     ocr = json.loads((out / "ocr.json").read_text())
     if any("SUBSCRIBE" in s["text"] for s in ocr["spans"]):  # needs a font for drawtext
@@ -93,7 +102,12 @@ def test_offline_pipeline_writes_all_artefacts_and_uses_cache(sample, tmp_path, 
     # Second run: everything comes from cache, transcription is not repeated.
     logs.clear()
     run_offline(
-        settings, video=video, curve_file=curve, platform=Platform.youtube, fmt=Format.reel, log=logs.append
+        settings,
+        video=video,
+        curve_file=curve,
+        platform=Platform.youtube,
+        fmt=Format.reel,
+        log=logs.append,
     )
     assert len(fake_whisper) == 1
     assert sum("(cache)" in line for line in logs) >= 7

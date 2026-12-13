@@ -21,7 +21,11 @@ app.add_typer(auth_app, name="auth")
 
 
 def _not_yet(what: str, stage: str) -> None:
-    typer.secho(f"{what}: jeszcze niezaimplementowane ({stage} w SPEC.md).", fg=typer.colors.YELLOW, err=True)
+    typer.secho(
+        f"{what}: jeszcze niezaimplementowane ({stage} w SPEC.md).",
+        fg=typer.colors.YELLOW,
+        err=True,
+    )
     raise typer.Exit(code=2)
 
 
@@ -52,10 +56,13 @@ def analyze(
         Path | None, typer.Option("--file", "-f", help="Lokalny plik wideo (najlepiej master).")
     ] = None,
     curve_file: Annotated[
-        Path | None, typer.Option("--curve-file", help="Krzywa retencji z pliku JSON/CSV (tryb offline).")
+        Path | None,
+        typer.Option("--curve-file", help="Krzywa retencji z pliku JSON/CSV (tryb offline)."),
     ] = None,
     youtube: Annotated[str | None, typer.Option("--youtube", help="ID filmu YouTube.")] = None,
-    facebook: Annotated[str | None, typer.Option("--facebook", help="ID wideo na Facebooku.")] = None,
+    facebook: Annotated[
+        str | None, typer.Option("--facebook", help="ID wideo na Facebooku.")
+    ] = None,
     curve_image: Annotated[
         Path | None, typer.Option("--curve-image", help="Screenshot wykresu retencji (Instagram).")
     ] = None,
@@ -66,14 +73,20 @@ def analyze(
         Format | None,
         typer.Option("--format", help="Wymuś profil: video albo reel (domyślnie automatycznie)."),
     ] = None,
-    analysis_id: Annotated[str | None, typer.Option("--id", help="ID analizy (katalog w data/).")] = None,
+    analysis_id: Annotated[
+        str | None, typer.Option("--id", help="ID analizy (katalog w data/).")
+    ] = None,
     duration: Annotated[
         float | None,
-        typer.Option("--duration", help="Długość filmu w s, gdy krzywa ma pozycje względne i brak --file."),
+        typer.Option(
+            "--duration", help="Długość filmu w s, gdy krzywa ma pozycje względne i brak --file."
+        ),
     ] = None,
     skip: Annotated[
         list[str] | None,
-        typer.Option("--skip", help="Pomiń krok: frames, scenes, transcript, ocr, audio (można powtarzać)."),
+        typer.Option(
+            "--skip", help="Pomiń krok: frames, scenes, transcript, ocr, audio (można powtarzać)."
+        ),
     ] = None,
     force: Annotated[bool, typer.Option("--force", help="Przelicz wszystko mimo cache.")] = False,
 ) -> None:
@@ -87,7 +100,15 @@ def analyze(
     if file is None and curve_file is None:
         raise typer.BadParameter("Podaj --file i/lub --curve-file.")
 
-    from vra.pipeline import STEPS, run_offline
+    try:
+        from vra.pipeline import STEPS, run_offline
+    except ImportError as exc:
+        typer.secho(
+            f"Brak zależności analizatora ({exc.name}). Zainstaluj: uv sync --extra analyzer",
+            fg=typer.colors.RED,
+            err=True,
+        )
+        raise typer.Exit(code=1) from exc
 
     skip_set = set(skip or [])
     unknown = skip_set - set(STEPS)
