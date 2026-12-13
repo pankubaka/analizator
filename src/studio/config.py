@@ -1,5 +1,7 @@
 from pathlib import Path
+from typing import Literal
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,7 +13,15 @@ class Settings(BaseSettings):
     host: str = "127.0.0.1"
     port: int = 8765
 
-    # Research assistant (Claude API). Credentials: `ant auth login` or ANTHROPIC_API_KEY.
+    # How the assistants reach Claude:
+    # - claude_code: the `claude` CLI (Claude Code) signed in with Kuba's Claude subscription;
+    # - api: Claude API billed per token (`ant auth login` or ANTHROPIC_API_KEY);
+    # - auto: claude_code when the `claude` command is installed, otherwise api.
+    llm_backend: Literal["auto", "claude_code", "api"] = "auto"
+    claude_bin: str = "claude"
+    claude_timeout_s: int = 600
+    anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
+
     model: str = "claude-sonnet-5-5"
     research_max_searches: int = 5
     # USD per million tokens (input, output) and per web search, for the UI cost estimate.

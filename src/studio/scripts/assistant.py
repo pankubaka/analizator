@@ -327,7 +327,7 @@ def run_assistant(
         video_id=video.id,
         mode=mode,
         notes=notes.strip(),
-        model=settings.model,
+        model=result.model_label(settings),
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
         cost_usd=round(result.cost_usd(settings), 4),

@@ -6,7 +6,7 @@
   <div class="research-main">
     <section class="panel assistant">
       <h3>Asystent scenariusza</h3>
-      <p class="muted small">Claude tylko proponuje. Zanim cokolwiek trafi do scenariusza, zobaczysz podgląd i sam wybierzesz, co przyjąć. Twoje opinie zostają Twoje, braki dostaną znaczniki. Model: {{ model }}.</p>
+      <p class="muted small">Claude tylko proponuje. Zanim cokolwiek trafi do scenariusza, zobaczysz podgląd i sam wybierzesz, co przyjąć. Twoje opinie zostają Twoje, braki dostaną znaczniki. Przez: {{ backend_label() }}.</p>
       <form method="post" action="/videos/{{ video.id }}/assistant" class="assistant-form">
         <label for="notes"><strong>Notatki</strong> <span class="muted small">luźne hasła, dyktowane przemyślenia, transkrypcja, pomiary, lista klipów</span></label>
         <textarea name="notes" id="notes" rows="10" placeholder="np. 12 h grania, handheld wyraźnie rozmyty w lesie, walka trochę ociężała, muzyka świetna, boss w świątyni to najlepszy moment…"></textarea>
@@ -26,7 +26,7 @@
       {% if runs %}
       <ul class="runs">{% for r in runs %}
         <li><a href="/videos/{{ video.id }}/assistant/{{ r.id }}">{{ r.mode.label }}</a>
-          <span class="muted small">· {{ r.created_at.strftime('%d.%m %H:%M') }} · ${{ '%.3f'|format(r.cost_usd) }}{% if r.error %} · błąd{% elif r.applied_at %} · przyjęte{% endif %}</span></li>
+          <span class="muted small">· {{ r.created_at.strftime('%d.%m %H:%M') }} · {{ cost_label(r) }}{% if r.error %} · błąd{% elif r.applied_at %} · przyjęte{% endif %}</span></li>
       {% endfor %}</ul>
       {% else %}<p class="muted small">Jeszcze nic. Wklej notatki z grania albo testów i zacznij od konspektu.</p>{% endif %}
     </section>

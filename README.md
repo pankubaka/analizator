@@ -26,13 +26,27 @@ Mac musi być włączony i nie uśpiony.
 
 ## Asystenci (Claude)
 
-Zakładka „Research” w karcie filmu może szukać faktów w sieci przez Claude API.
-Dostęp: `ant auth login` (logowanie w przeglądarce) albo `ANTHROPIC_API_KEY=` w pliku `.env`.
-Model ustawisz przez `STUDIO_MODEL` (domyślnie `claude-sonnet-5-5`). Koszt każdego zapytania
-widać przy wynikach; jedno zapytanie to zwykle kilka centów.
+Asystent researchu (zakładka „Research”) i asystent scenariusza (zakładka „Asystent”) korzystają
+z Claude. Propozycje asystenta scenariusza trzeba przyjąć na podglądzie, zanim trafią do scenariusza.
 
-Zakładka „Asystent” układa konspekt z notatek, proponuje tezę i hooki oraz robi kontrolę
-jakości. Propozycje trzeba przyjąć na podglądzie, zanim trafią do scenariusza.
+### Przez abonament Claude (domyślnie)
+
+Studio uruchamia na Macu Claude Code (`claude -p`) zalogowany Twoim kontem Claude, więc
+zapytania liczą się do limitów abonamentu zamiast kredytów API.
+
+1. Zainstaluj Claude Code: `curl -fsSL https://claude.ai/install.sh | bash`
+2. Wpisz `claude` w Terminalu, wybierz logowanie kontem Claude (abonament) i zamknij go po
+   zalogowaniu (`/exit`).
+3. Uruchom Studio jak zwykle: `uv run studio serve`. W zakładkach asystentów zobaczysz
+   „abonament Claude przez Claude Code”.
+
+Studio usuwa z otoczenia `ANTHROPIC_API_KEY`, zanim wywoła `claude`, żeby zawsze szło przez
+abonament. Jeśli `claude` jest w nietypowym miejscu, ustaw `STUDIO_CLAUDE_BIN` w `.env`.
+
+### Przez Claude API (płatne za tokeny)
+
+Ustaw `STUDIO_LLM_BACKEND=api` i `ANTHROPIC_API_KEY=` w pliku `.env` (albo `ant auth login`).
+Koszt każdego zapytania widać przy wynikach. Model: `STUDIO_MODEL` (domyślnie `claude-sonnet-5-5`).
 
 ## Rozwój
 

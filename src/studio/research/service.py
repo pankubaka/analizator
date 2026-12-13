@@ -128,7 +128,7 @@ def ask_assistant(
     run = ResearchRun(
         video_id=video.id,
         question=question,
-        model=settings.model,
+        model=result.model_label(settings),
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
         web_searches=result.web_searches,
