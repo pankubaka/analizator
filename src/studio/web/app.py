@@ -466,7 +466,7 @@ async def assistant_run(request: Request, session: SessionDep, video_id: int):
     except ValueError as exc:
         raise HTTPException(422, "Nieznany tryb asystenta") from exc
     notes = str(form.get("notes", "")).strip()
-    if mode == AssistantMode.THUMBNAIL:
+    if mode in (AssistantMode.THUMBNAIL, AssistantMode.TITLES):
         script = scripts.load_script(session, video)
         if script is None or not scripts.has_content(script):
             raise HTTPException(422, "Najpierw uzupełnij scenariusz: tezę, hook albo argumenty")
@@ -521,6 +521,9 @@ async def assistant_apply(request: Request, session: SessionDep, video_id: int, 
             {str(k) for k in form.getlist("section")},
             {int(i) for i in form.getlist("argument") if str(i).isdigit()},
         )
+    elif isinstance(answer, assistant.TitlesAnswer):
+        indexes = [int(i) for i in form.getlist("title") if str(i).isdigit()]
+        assistant.apply_titles(session, script, answer, indexes)
     elif isinstance(answer, assistant.ThumbnailAnswer):
         assistant.apply_thumbnail(session, script, answer, _int_or_none(form.get("concept")))
     elif isinstance(answer, assistant.HooksAnswer):

@@ -15,9 +15,10 @@
           <button class="btn" name="mode" value="hooks" formnovalidate>Zaproponuj tezę i hooki</button>
           <button class="btn" name="mode" value="qa" formnovalidate>Sprawdź jakość konspektu</button>
           <button class="btn" name="mode" value="thumbnail" formnovalidate {{ '' if script_ready else 'disabled' }}>Zaproponuj miniaturę</button>
+          <button class="btn" name="mode" value="titles" formnovalidate {{ '' if script_ready else 'disabled' }}>3 tytuły do testu A/B</button>
         </div>
-        {% if not script_ready %}<p class="muted small">Pomysły na miniaturę będą dostępne, gdy w scenariuszu pojawi się teza, hook albo argumenty.</p>{% endif %}
-        <p class="muted small">Teza, hooki, kontrola jakości i miniatura biorą pod uwagę obecny scenariusz, research i notatki (jeśli coś wpiszesz).</p>
+        {% if not script_ready %}<p class="muted small">Miniatura i tytuły będą dostępne, gdy w scenariuszu pojawi się teza, hook albo argumenty.</p>{% endif %}
+        <p class="muted small">Teza, hooki, kontrola jakości, miniatura i tytuły biorą pod uwagę obecny scenariusz, research i notatki (jeśli coś wpiszesz).</p>
         <span class="muted small" id="assistant-wait" hidden>Myślę… to może potrwać do minuty.</span>
       </form>
     </section>

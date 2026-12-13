@@ -234,6 +234,7 @@ class AssistantMode(StrEnum):
     HOOKS = "hooks"  # thesis and hook proposals
     QA = "qa"  # quality check of the outline (skill section 9)
     THUMBNAIL = "thumbnail"  # thumbnail layout ideas based on the script
+    TITLES = "titles"  # three different titles for a YouTube A/B test
 
     @property
     def label(self) -> str:
@@ -242,6 +243,7 @@ class AssistantMode(StrEnum):
             "hooks": "Teza i hooki",
             "qa": "Kontrola jakości",
             "thumbnail": "Pomysły na miniaturę",
+            "titles": "Tytuły do testu A/B",
         }[self.value]
 
 

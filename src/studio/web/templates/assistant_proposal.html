@@ -94,6 +94,27 @@
   </div>
 </form>
 
+{% elif run.mode.value == 'titles' %}
+<form method="post" action="/videos/{{ video.id }}/assistant/{{ run.id }}/apply" class="proposal">
+  {% for t in answer.titles %}
+  <label class="panel option">
+    <input type="checkbox" name="title" value="{{ loop.index0 }}" checked>
+    <div>
+      <span class="badge">{{ t.angle }}</span> <span class="muted small">{{ t.title|length }} znaków{% if t.title|length > 60 %} · może się uciąć na telefonie{% endif %}</span>
+      <p class="hook-text">{{ t.title }}</p>
+      {% if t.why %}<div class="small">{{ t.why }}</div>{% endif %}
+      {% if t.thumbnail %}<div class="small"><span class="muted">Miniatura:</span> {{ t.thumbnail }}</div>{% endif %}
+    </div>
+  </label>
+  {% endfor %}
+  {% if answer.tips %}<section class="panel"><h3>Wskazówki</h3><ul>{% for t in answer.tips %}<li>{{ t }}</li>{% endfor %}</ul></section>{% endif %}
+  <p class="muted small">Zaznaczone tytuły trafią do notatek na karcie filmu jako lista do testu A/B (Test &amp; Compare w YouTube Studio).</p>
+  <div class="actions sticky-actions">
+    <button class="btn primary">Zapisz zaznaczone tytuły</button>
+    <a class="btn" href="/videos/{{ video.id }}/assistant">Odrzuć</a>
+  </div>
+</form>
+
 {% elif run.mode.value == 'thumbnail' %}
 <form method="post" action="/videos/{{ video.id }}/assistant/{{ run.id }}/apply" class="proposal">
   <div class="thumb-grid">

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.0 — 2026-12-13
+- Asystent: „3 tytuły do testu A/B” — trzy tytuły o różnych kątach (pytanie z hooka, obietnica, opinia, porównanie), do ok. 60 znaków, dopasowane do zapisanej miniatury; licznik znaków z ostrzeżeniem o ucinaniu na telefonie. Dostępne, gdy scenariusz ma treść.
+- Zaznaczone tytuły zapisują się w notatkach na karcie filmu jako lista do Test & Compare w YouTube Studio.
+
 ## 0.6.0 — 2026-12-13
 - Asystent: „Zaproponuj miniaturę” — 3 różne układy miniatury na podstawie tezy, hooka i argumentów (główny obraz, tekst do 4 słów, emocja twarzy, kolory w stylu Pan Kubaka, potrzebne ujęcie), z podglądem 16:9 i wskazówkami. Dostępne, gdy scenariusz ma treść.
 - Wybrany pomysł zapisuje się w notatkach na karcie filmu, a potrzebne ujęcie trafia do listy w sekcji 08.
