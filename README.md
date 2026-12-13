@@ -24,6 +24,25 @@ Baza SQLite leży w `~/.vra/studio.db` (zmienisz przez `STUDIO_DATA_DIR` w `.env
 Aplikacja nie ma logowania, dlatego `--share` używaj tylko w zaufanej sieci (Tailscale albo domowe Wi-Fi).
 Mac musi być włączony i nie uśpiony.
 
+## Studio zawsze dostępne (usługa w tle)
+
+Zamiast uruchamiać `serve` w Terminalu, możesz zainstalować Studio jako usługę macOS. Startuje
+samo po zalogowaniu, wstaje po awarii i od razu działa z `--share` (telefon przez Tailscale).
+
+```bash
+cd ~/ścieżka/do/analizator      # folder projektu (tam, gdzie jest .env)
+uv sync
+uv run studio service install   # instaluje i uruchamia w tle
+uv run studio service status    # czy działa
+uv run studio service restart   # po każdym git pull, żeby wczytać nową wersję
+uv run studio service uninstall # wyłączenie
+```
+
+Logi: `~/Library/Logs/studio.log`. Żeby Mac mini nie zasypiał: Ustawienia systemowe → Energia →
+włącz „Zapobiegaj automatycznemu usypianiu, gdy ekran jest wyłączony”. Usługa działa, gdy jesteś
+zalogowany na Macu (także przy zablokowanym ekranie). Po restarcie Maca włącz automatyczne
+logowanie albo zaloguj się raz, a Studio wystartuje samo.
+
 ## Asystenci (Claude)
 
 Asystent researchu (zakładka „Research”) i asystent scenariusza (zakładka „Asystent”) korzystają

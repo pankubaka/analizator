@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0 — 2026-12-13
+- `studio service install|status|restart|uninstall`: Studio jako usługa w tle na macOS (launchd LaunchAgent). Start po zalogowaniu, restart po awarii, tryb `--share` dla telefonu, logi w `~/Library/Logs/studio.log`, PATH z `~/.local/bin`, żeby asystenci znajdowali Claude Code.
+- `python -m studio` działa jak polecenie `studio`.
+
 ## 0.7.0 — 2026-12-13
 - Asystent: „3 tytuły do testu A/B” — trzy tytuły o różnych kątach (pytanie z hooka, obietnica, opinia, porównanie), do ok. 60 znaków, dopasowane do zapisanej miniatury; licznik znaków z ostrzeżeniem o ucinaniu na telefonie. Dostępne, gdy scenariusz ma treść.
 - Zaznaczone tytuły zapisują się w notatkach na karcie filmu jako lista do Test & Compare w YouTube Studio.
