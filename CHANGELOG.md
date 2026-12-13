@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-12-13
+- Asystent scenariusza (zakładka „Asystent”) według zasad `game-review-planner`, z regułami dla akcesoriów i felietonów:
+  - konspekt z notatek: nowa treść sekcji i nowe karty argumentów, pytania do autora;
+  - 2–3 warianty tezy i 3–4 hooki w różnych kierunkach narracyjnych (z obietnicą, ujęciem i domknięciem w werdykcie);
+  - kontrola jakości z sekcji 9 skilla (dla akcesoriów też ujawnienie źródła sprzętu).
+- Nic nie trafia do scenariusza bez akceptacji: podgląd „teraz / propozycja”, wybór sekcji i kart, wybór tezy i hooka.
+- Asystent widzi kartę filmu, obecny scenariusz i research; nie wymyśla faktów, braki oznacza znacznikami.
+- Wspólny moduł `studio.llm` dla wywołań Claude (JSON + pydantic, jedna próba naprawy, koszt). Historia propozycji z kosztem.
+
 ## 0.3.0 — 2026-12-13
 - Research przy filmie (zakładka „Research”): fakty, notatki, linki, pomiary i cytaty ze źródłem, statusem (do sprawdzenia / zweryfikowane / własne) i datą sprawdzenia.
 - Przypinanie wpisów do kart argumentów; przypięte wpisy widać w edytorze scenariusza i na ściądze (niezweryfikowane z dopiskiem [do sprawdzenia]).
