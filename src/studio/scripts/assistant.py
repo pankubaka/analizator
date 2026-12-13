@@ -100,11 +100,24 @@ class ThumbnailAnswer(BaseModel):
     tips: list[str] = []
 
 
+class TitleOption(BaseModel):
+    title: str
+    angle: str  # 2-4 words: what makes this variant different
+    why: str = ""
+    thumbnail: str = ""  # which thumbnail concept / idea it pairs with
+
+
+class TitlesAnswer(BaseModel):
+    titles: list[TitleOption] = []
+    tips: list[str] = []
+
+
 ANSWER_MODELS: dict[AssistantMode, type[BaseModel]] = {
     AssistantMode.OUTLINE: OutlineAnswer,
     AssistantMode.HOOKS: HooksAnswer,
     AssistantMode.QA: QAAnswer,
     AssistantMode.THUMBNAIL: ThumbnailAnswer,
+    AssistantMode.TITLES: TitlesAnswer,
 }
 
 # --- prompts -------------------------------------------------------------------
@@ -238,6 +251,24 @@ zacznij od [do nagrania].
 Odpowiedz wyłącznie jednym blokiem JSON:
 {"concepts": [{"name": "...", "composition": "...", "main_visual": "...", "text": "...", \
 "face": "...", "colors": "...", "footage": "...", "why": "..."}], "tips": ["..."]}
+"""
+
+MODE_PROMPTS[AssistantMode.TITLES] = """\
+Zadanie: zaproponuj dokładnie 3 tytuły YouTube do testu A/B (Test & Compare w YouTube Studio).
+- Każdy tytuł to INNY kąt, nie synonim: np. pytanie / konflikt z hooka, konkretna obietnica \
+dla widza, mocna opinia autora lub porównanie. W "angle" nazwij kąt w 2–4 słowach.
+- Po polsku, naturalnie, do ok. 60 znaków (najważniejsze słowa na początku, bo dłuższe \
+tytuły są ucinane na telefonie). Nazwa gry / produktu w każdym tytule.
+- Tytuł musi mieć pokrycie w materiale i w opiniach autora. Bez clickbaitu, bez liczb i \
+ocen, których autor nie podał, bez CAPS LOCK na całości.
+- Tytuł uzupełnia miniaturę, nie powtarza jej tekstu. Jeśli w notatkach na karcie jest \
+zapisana miniatura, dopasuj do niej tytuły i napisz to w "thumbnail"; w przeciwnym razie \
+opisz krótko, jaka miniatura pasuje.
+- W "why" jedno zdanie, kogo ten tytuł przyciągnie. W tips 1–2 uwagi do testu.
+
+Odpowiedz wyłącznie jednym blokiem JSON:
+{"titles": [{"title": "...", "angle": "...", "why": "...", "thumbnail": "..."}], \
+"tips": ["..."]}
 """
 
 QA_EXTRA: dict[ContentType, str] = {
@@ -581,6 +612,25 @@ def apply_thumbnail(
         session.add(production.row)
     session.commit()
     return 1
+
+
+def apply_titles(
+    session: Session, script: scripts.ScriptView, answer: TitlesAnswer, indexes: list[int]
+) -> int:
+    """Save the chosen titles as an A/B test list in the video card notes."""
+    chosen = [answer.titles[i] for i in sorted(set(indexes)) if 0 <= i < len(answer.titles)]
+    if not chosen:
+        return 0
+    video = script.video
+    lines = ["Tytuły do testu A/B:"]
+    lines += [f"{n}. {t.title.strip()} ({t.angle})" for n, t in enumerate(chosen, 1)]
+    block = "\n".join(lines)
+    notes = video.notes.rstrip()
+    video.notes = f"{notes}\n\n{block}" if notes else block
+    video.updated_at = utcnow()
+    session.add(video)
+    session.commit()
+    return len(chosen)
 
 
 def mark_applied(session: Session, run: AssistantRun) -> None:

@@ -301,3 +301,50 @@ def test_thumbnail_needs_script_content_and_saves_choice(client, session, monkey
     assert "- Tekst: PŁYNNIE?" in video.notes
     script = scripts.load_script(session, video)
     assert "- [ ] Miniatura (Rozmyty handheld): [do nagrania]" in script.section("08").row.body
+
+
+TITLES = {
+    "titles": [
+        {"title": "Hollow Kingdom na Switch 2: płynnie, ale za jaką cenę?",
+         "angle": "pytanie z hooka", "why": "dla grających w handheldzie",
+         "thumbnail": "Rozmyty handheld"},
+        {"title": "Hollow Kingdom – najlepszy boss tego roku", "angle": "mocna opinia"},
+        {"title": "Hollow Kingdom: dock czy handheld?", "angle": "porównanie"},
+    ],
+    "tips": ["Testuj z tą samą miniaturą"],
+}  # fmt: skip
+
+
+def test_titles_flow_saves_chosen_titles(client, session, monkeypatch):
+    r = client.post(
+        "/videos", data={"title": "Recenzja H", "content_type": "game_review", "stage": "idea"},
+        follow_redirects=False,
+    )  # fmt: skip
+    vid = int(r.headers["location"].rsplit("/", 1)[1])
+    assert client.post(f"/videos/{vid}/assistant", data={"mode": "titles"}).status_code == 422
+
+    video = session.get(Video, vid)
+    scripts.create_script(session, video)
+    script = scripts.load_script(session, video)
+    hook = script.section("01")
+    scripts.save_form(session, script, {f"section-{hook.row.id}": "- Proponowane otwarcie: Hej"})
+
+    def fake_ask(system, user, model, settings, client=None, **kwargs):
+        from studio.llm import LLMResult
+
+        assert "testu A/B" in system
+        return LLMResult(answer=model.model_validate(TITLES))
+
+    monkeypatch.setattr("studio.scripts.assistant.llm.ask_json", fake_ask)
+    r = client.post(f"/videos/{vid}/assistant", data={"mode": "titles"}, follow_redirects=False)
+    location = r.headers["location"]
+    page = client.get(location).text
+    assert "dock czy handheld?" in page and "pytanie z hooka" in page
+    client.post(location + "/apply", data={"title": ["0", "2"]})
+
+    session.expire_all()
+    notes = session.get(Video, vid).notes
+    assert "Tytuły do testu A/B:" in notes
+    assert "1. Hollow Kingdom na Switch 2: płynnie, ale za jaką cenę? (pytanie z hooka)" in notes
+    assert "2. Hollow Kingdom: dock czy handheld? (porównanie)" in notes
+    assert "najlepszy boss" not in notes
