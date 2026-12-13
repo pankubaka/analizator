@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — 2026-12-13
+- Edytor scenariusza w karcie filmu (zakładka „Scenariusz”), tworzony z szablonu zależnego od typu materiału.
+- Szablon recenzji gry według schematu `game-review-planner`: sekcje 00–09, podpowiedzi do uzupełnienia, udział czasu, sekcje poza narracją.
+- Karty argumentów (obserwacja → przykład → wniosek → gdzie to widać) z rodzajem (zaleta / problem / obserwacja), kolejnością i statusem ujęcia.
+- Znaczniki `[do uzupełnienia]`, `[do sprawdzenia]`, `[do nagrania]` wstawiane przyciskiem i zbierane w panelu; lista ujęć budowana z kart argumentów i sekcji 08; automatyczna kontrola kompletności.
+- Ściąga na nagranie (tylko sekcje mówione, puste podpowiedzi ukryte, wydruk / PDF) i eksport do Markdown.
+- Szablon akcesoriów oparty na trzech materiałach autora (test, zestawienie, unboxing): format w metadanych, testy w codziennym użyciu, cena i opłacalność, ujawnienie źródła sprzętu (z automatyczną kontrolą), zapowiedź kolejnego materiału, checklista kompletu sprzętu przed nagraniem.
+- Wstępny szablon felietonu (do dopracowania).
+
 ## 0.1.0 — 2026-12-13
 - Studio: lokalna aplikacja webowa (FastAPI + SQLite + Jinja2), `uv run studio serve [--share]`.
 - Filmy z typem materiału (recenzja gry, akcesorium / sprzęt, felieton) i polami zależnymi od typu.

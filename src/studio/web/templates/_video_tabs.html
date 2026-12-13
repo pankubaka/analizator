@@ -1,0 +1,13 @@
+<div class="video-head">
+  <div>
+    <span class="badge type-{{ video.content_type.value }}">{{ video.content_type.label }}</span>
+    <span class="badge">{{ video.stage.label }}</span>
+    <h1>{{ video.title }}</h1>
+    {% if video.subject %}<div class="muted">{{ video.subject }}</div>{% endif %}
+  </div>
+  <nav class="subtabs">
+    <a href="/videos/{{ video.id }}" class="{{ 'active' if tab == 'card' }}">Karta</a>
+    <a href="/videos/{{ video.id }}/script" class="{{ 'active' if tab == 'script' }}">Scenariusz</a>
+    <a href="/videos/{{ video.id }}/script/sheet" class="{{ 'active' if tab == 'sheet' }}">Ściąga</a>
+  </nav>
+</div>
