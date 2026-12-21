@@ -1,0 +1,53 @@
+[project]
+name = "gamebot"
+version = "0.1.0"
+description = "Polski bot Discord dla spolecznosci gamingowej: moderacja, XP, ekonomia, muzyka, Nintendo, panel WWW"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "anthropic>=2.20.0",
+    "cryptography>=51.0.1",
+    "discord-py[voice]>=2.7.1",
+    "fastapi>=0.168.0",
+    "httpx>=0.29.0",
+    "itsdangerous>=2.2.0",
+    "jinja2>=3.1.6",
+    "pillow>=13.0.0",
+    "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.56.0",
+    "yt-dlp>=2026.12.12",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.7",
+]
+
+# Standalone project (not a member of the parent repo's uv workspace).
+[tool.uv.workspace]
+members = []
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]  # long SQL and Polish UI strings; the formatter handles code
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[project.scripts]
+gamebot = "gamebot.__main__:main"

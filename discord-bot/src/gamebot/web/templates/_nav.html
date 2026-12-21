@@ -1,0 +1,6 @@
+<nav class="side">
+  <a href="/guild/{{ guild.id }}" class="{{ 'active' if not section }}">📊 Przegląd</a>
+  {% for key, label in sections.items() %}
+  <a href="/guild/{{ guild.id }}/{{ key }}" class="{{ 'active' if section == key }}">{{ label }}</a>
+  {% endfor %}
+</nav>

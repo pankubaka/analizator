@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ sections[section] }} · {{ guild.name }}{% endblock %}
+{% block content %}
+<h1>{{ guild.name }}: {{ sections[section] }}</h1>
+<div class="layout">
+  {% include "_nav.html" %}
+  <form method="post" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for f in fields %}
+      {% if f.kind == 'models' %}
+        {% set total = f.rows | length + 3 %}{% set fname = f.name %}
+        <h2 style="margin-top:20px">{{ f.label }}</h2>
+        <input type="hidden" name="{{ f.name }}.__count" value="{{ total }}">
+        <div style="overflow-x:auto"><table>
+          <tr>{% for c in f.children %}<th>{{ c.label }}</th>{% endfor %}<th>Usuń</th></tr>
+          {% for i in range(total) %}
+            {% set row = f.rows[i] if i < f.rows | length else None %}
+            <tr>
+            {% for c in f.children %}
+              <td>{% with f=c, n=fname ~ '.' ~ i ~ '.' ~ c.name, v=(row[loop.index0].value if row else None), compact=True %}{% include "_field.html" %}{% endwith %}</td>
+            {% endfor %}
+              <td>{% if row %}<input type="checkbox" name="{{ f.name }}.{{ i }}.__delete">{% endif %}</td>
+            </tr>
+          {% endfor %}
+        </table></div>
+        <div class="muted">Puste wiersze są pomijane. Zapisz, by dostać kolejne wolne wiersze.</div>
+      {% else %}
+        {% with n=f.name, v=f.value, compact=False %}{% include "_field.html" %}{% endwith %}
+      {% endif %}
+    {% endfor %}
+    <p style="margin-top:22px"><button type="submit">Zapisz</button></p>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ guild.name }}{% endblock %}
+{% block content %}
+<h1>{{ guild.name }}</h1>
+<div class="layout">
+  {% set section = None %}{% include "_nav.html" %}
+  <div>
+    <div class="grid">
+      <div class="card"><div class="muted">Członkowie</div><h2>{{ guild.member_count }}</h2></div>
+      <div class="card"><div class="muted">Otwarte tickety</div><h2>{{ tickets }}</h2></div>
+      <div class="card"><div class="muted">Boosty</div><h2>{{ guild.premium_subscription_count }}</h2></div>
+    </div>
+    <div class="card">
+      <h2>🎮 Nintendo: kto grał najwięcej (7 dni)</h2>
+      {% if nintendo %}
+      <table><tr><th>#</th><th>Osoba</th><th>Czas</th><th>Badge</th></tr>
+      {% for r in nintendo %}<tr><td>{{ loop.index }}</td><td>{{ r.name }}</td><td>{{ r.time }}</td><td><a href="{{ public_url }}/badge/nintendo/{{ r.id }}.png" target="_blank">PNG</a></td></tr>{% endfor %}
+      </table>
+      {% else %}<p class="muted">Nikt nie połączył jeszcze konta. Komenda: /nintendo polacz</p>{% endif %}
+      {% if popular %}
+      <h2 style="margin-top:18px">Najpopularniejsze gry tygodnia</h2>
+      <table><tr><th>Gra</th><th>Graczy</th><th>Łącznie</th></tr>
+      {% for g in popular %}<tr><td>{{ g.title_name }}</td><td>{{ g.players }}</td><td>{{ g.time }}</td></tr>{% endfor %}
+      </table>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h2>⭐ Top XP</h2>
+      <table><tr><th>#</th><th>Osoba</th><th>Poziom</th><th>XP</th></tr>
+      {% for r in top %}<tr><td>{{ loop.index }}</td><td>{{ r.name }}</td><td>{{ r.level }}</td><td>{{ r.xp }}</td></tr>{% else %}<tr><td colspan="4" class="muted">Brak danych</td></tr>{% endfor %}
+      </table>
+    </div>
+    <div class="card">
+      <h2>🛡️ Ostatnie sprawy moderacyjne</h2>
+      <table><tr><th>#</th><th>Akcja</th><th>Kto</th><th>Moderator</th><th>Powód</th></tr>
+      {% for c in cases %}<tr><td>{{ c.id }}</td><td>{{ c.action }}</td><td>{{ c.user }}</td><td>{{ c.mod }}</td><td>{{ c.reason }}</td></tr>{% else %}<tr><td colspan="5" class="muted">Spokojnie jak w Animal Crossing</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

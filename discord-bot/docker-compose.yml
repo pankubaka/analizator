@@ -1,0 +1,30 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  # HTTPS for the web panel with an automatic Let's Encrypt certificate.
+  # Set PANEL_DOMAIN in .env (e.g. 1-2-3-4.sslip.io for server IP 1.2.3.4) and run:
+  #   docker compose --profile https up -d
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PANEL_DOMAIN: ${PANEL_DOMAIN:-localhost}
+    command: caddy reverse-proxy --from ${PANEL_DOMAIN:-localhost} --to bot:8080
+    volumes:
+      - caddy_data:/data
+
+volumes:
+  caddy_data:

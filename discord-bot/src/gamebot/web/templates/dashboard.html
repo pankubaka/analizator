@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Serwery{% endblock %}
+{% block content %}
+<h1>Twoje serwery</h1>
+{% if not guilds %}<div class="card">Nie administrujesz żadnym serwerem, na którym jest bot.</div>{% endif %}
+<div class="grid">
+{% for g in guilds %}
+  <a class="card guild" href="/guild/{{ g.id }}">
+    {% if g.icon %}<img src="{{ g.icon.url }}" alt="">{% else %}<span class="ph">{{ g.name[:1] }}</span>{% endif %}
+    <span><strong>{{ g.name }}</strong><br><span class="muted">{{ g.member_count }} członków</span></span>
+  </a>
+{% endfor %}
+</div>
+{% if invitable %}
+<h2 style="margin-top:28px">Dodaj bota</h2>
+<div class="grid">
+{% for g in invitable %}
+  <a class="card" href="{{ g.invite }}">➕ {{ g.name }}</a>
+{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

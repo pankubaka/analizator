@@ -1,0 +1,32 @@
+{# Renders one FieldSpec `f` with input name `n` and value `v` #}
+{% if f.kind == 'bool' %}
+  <label class="check"><input type="checkbox" name="{{ n }}" {{ 'checked' if v }}> {{ f.label }}</label>
+{% else %}
+  {% if not compact %}<label class="f" for="{{ n }}">{{ f.label }}</label>{% endif %}
+  {% if f.kind == 'text' %}
+    <textarea name="{{ n }}" id="{{ n }}">{{ v or '' }}</textarea>
+  {% elif f.kind == 'strlist' %}
+    <textarea name="{{ n }}" id="{{ n }}">{{ (v or []) | join('\n') }}</textarea>
+  {% elif f.kind == 'int' or f.kind == 'float' %}
+    <input type="number" name="{{ n }}" id="{{ n }}" value="{{ v if v is not none else '' }}" {{ 'step=any' if f.kind == 'float' }}>
+  {% elif f.kind == 'channel' %}
+    <select name="{{ n }}" id="{{ n }}"><option value="">— brak —</option>
+      {% for cid, cname in channels %}<option value="{{ cid }}" {{ 'selected' if v == cid }}>{{ cname }}</option>{% endfor %}
+    </select>
+  {% elif f.kind == 'channels' %}
+    <select name="{{ n }}" id="{{ n }}" multiple>
+      {% for cid, cname in channels %}<option value="{{ cid }}" {{ 'selected' if cid in (v or []) }}>{{ cname }}</option>{% endfor %}
+    </select>
+  {% elif f.kind == 'role' %}
+    <select name="{{ n }}" id="{{ n }}"><option value="">— brak —</option>
+      {% for rid, rname in roles %}<option value="{{ rid }}" {{ 'selected' if v == rid }}>@{{ rname }}</option>{% endfor %}
+    </select>
+  {% elif f.kind == 'roles' %}
+    <select name="{{ n }}" id="{{ n }}" multiple>
+      {% for rid, rname in roles %}<option value="{{ rid }}" {{ 'selected' if rid in (v or []) }}>@{{ rname }}</option>{% endfor %}
+    </select>
+  {% else %}
+    <input type="text" name="{{ n }}" id="{{ n }}" value="{{ v if v is not none else '' }}">
+  {% endif %}
+  {% if f.help and not compact %}<div class="muted">{{ f.help }}</div>{% endif %}
+{% endif %}
